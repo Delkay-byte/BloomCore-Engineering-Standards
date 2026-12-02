@@ -1,0 +1,140 @@
+# BloomCore project security profile
+#
+# This file drives which testing modules the toolkit selects. It is read by
+# humans and agents, not by the CLI. Keep it concise and factual: every value
+# must be evidence-backed, not aspirational.
+#
+# Schema version follows the toolkit. Copy this file to the product repository
+# at docs/security/PROJECT_PROFILE.yaml (or keep it beside the scope record).
+# Never put credentials, hostnames of production internals, or customer data in
+# this file.
+
+schema: bloomcore-project-profile/v1
+
+application: MaaCash          # Example - first adopter only. Not a shared assumption.
+repository: https://github.com/Delkay-byte/maacash
+adopted_standard: BC-SEC-STD-001
+adopted_version: "1.0"
+
+# ---------------------------------------------------------------------------
+# Architecture. Drives tool and skill selection.
+# ---------------------------------------------------------------------------
+architecture:
+  application_type: saas_web     # saas_web | internal_tool | api_only | marketing_site | mobile_backend | desktop
+  frontend:
+    - type: spa
+      framework: react
+      notes: "Browser is untrusted; all authorisation is server-side."
+  backend:
+    - type: api
+      framework: node-express
+      language: typescript
+  apis:
+    - kind: rest
+      spec: openapi
+      spec_location: "docs/api/openapi.yaml"   # repository-relative, may not exist yet
+    - kind: graphql
+      enabled: false
+  data:
+    database: postgres
+    cache: redis
+    object_storage: s3_compatible
+    queue: redis_queue
+  identity:
+    provider: self_hosted_jwt    # self_hosted_jwt | auth0 | cognito | clerk | azure_ad | other
+    session_model: cookie_session
+    mfa: totp
+  hosting:
+    cloud: aws
+    edge: cloudfront
+    waf: cloudfront_waf        # verified? yes/no
+    waf_verified: false        # do not claim WAF coverage until checked
+  deployment:
+    model: container
+    ci: github_actions
+    environments: [local, staging, production]
+
+# ---------------------------------------------------------------------------
+# Tenancy. Determines whether the tenant-isolation module is mandatory.
+# ---------------------------------------------------------------------------
+tenancy:
+  enabled: true
+  levels:
+    - business        # top-level organisation
+    - branch          # sub-unit within a business
+  isolation_enforced_at: "unknown"   # request_context | data_access_layer | database_rls | unknown
+  # The toolkit refuses to assume a UI restriction is sufficient.
+
+# ---------------------------------------------------------------------------
+# Data and risk. Drives ASVS target and specialist modules.
+# ---------------------------------------------------------------------------
+data:
+  classification: [personal, financial, operational, confidential]
+  personal_data: true
+  financial_records: true
+  payment_settlement: false     # true only if the app moves money itself
+  regulated: false              # set only with named regulation and legal confirmation
+  retention_documented: false
+
+risk:
+  level: high                   # low | medium | high | critical
+  rationale: "Handles financial records and multi-tenant business data."
+  internet_facing: true
+  privileged_operators: true
+
+business_critical_workflows:
+  - id: transaction_approval
+    description: "Record approval and state transition"
+    invariants: ["approval requires correct role", "single approval per record", "audit attribution recorded"]
+  - id: reconciliation
+    description: "Periodic balance reconciliation report"
+    invariants: ["reported totals reconcile with source records"]
+
+external_integrations:
+  - name: payment_provider
+    direction: outbound
+    handles: [amounts, references]
+    settlement: false
+  - name: email_provider
+    direction: outbound
+    handles: [personal_data]
+
+# ---------------------------------------------------------------------------
+# Required testing modules. The toolkit selects tools/skills from this list.
+# An empty list is a legitimate choice for a low-risk marketing site.
+# ---------------------------------------------------------------------------
+required_modules:
+  - source_static            # semgrep
+  - dependency_scan          # trivy fs / osv-scanner
+  - secret_scan              # gitleaks / trivy secret
+  - container_scan           # trivy image
+  - iac_scan                 # trivy config
+  - auth_testing             # specialist
+  - api_security             # specialist
+  - tenant_isolation         # specialist (mandatory when tenancy.enabled)
+  - financial_integrity      # specialist (mandatory when data.financial_records)
+  - data_protection          # specialist
+  - infrastructure           # specialist
+  - dast_passive             # zap baseline
+  - nuclei_targeted          # optional, staging only
+
+optional_modules:               # adopt deliberately; not default
+  - dast_active              # zap full scan, staging, written approval
+  - strix_ai_pentest         # AI-assisted; requires LLM key + sandbox
+  - sbom_generation          # trivy sbom
+  - fuzz_testing             # see tools/EVALUATED_TOOLS_REGISTER.md
+
+# ---------------------------------------------------------------------------
+# Explicit non-goals. Prevents an agent from inventing scope.
+# ---------------------------------------------------------------------------
+not_in_scope:
+  - "Volumetric DDoS or load testing (separate performance programme)"
+  - "Payment-provider infrastructure testing"
+  - "Third-party SaaS internals"
+
+# ---------------------------------------------------------------------------
+# Unknowns. An honest profile records what has not been verified.
+# ---------------------------------------------------------------------------
+unknowns:
+  - "WAF rule set and bot protection not yet verified against actual config"
+  - "Database row-level security not confirmed"

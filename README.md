@@ -1,18 +1,25 @@
 # BloomCore Engineering Standards
 
 Canonical private source of truth for BloomCore's secure engineering, testing,
-quality and AI-agent rules. Standard version: **v1.0** (document ID
-`BC-SEC-STD-001`), represented by `standard/BLOOMCORE_SECURE_ENGINEERING_AND_QUALITY_STANDARD.md`.
+quality and AI-agent rules — and the **security testing and assurance toolkit**
+that puts them into practice.
+
+- Standard version: **v1.0** (`BC-SEC-STD-001`) —
+  `standard/BLOOMCORE_SECURE_ENGINEERING_AND_QUALITY_STANDARD.md`
+- Toolkit version: **v1.1.0** — this repository
+- Status: existing standard unchanged; toolkit added alongside it
 
 ## What this repository governs
 
-- Minimum secure-engineering baseline for BloomCore-owned or commissioned
+- The minimum secure-engineering baseline for BloomCore-owned or commissioned
   software, APIs, sites, integrations, internal tools and production services.
-- Required engineering acceptance criteria: backend authority, least privilege,
-  tenant isolation, business invariants, privacy, realistic tests, observability,
+- The engineering acceptance criteria: backend authority, least privilege, tenant
+  isolation, business invariants, privacy, realistic tests, observability,
   recovery and explicit release approval.
-- Reusable OpenCode global instructions and the `bloomcore-secure-engineering`
-  skill.
+- **A reusable security testing and assurance capability**: agents, skills, a
+  safety and authorisation framework, tool integrations, testing procedures,
+  evidence and reporting standards, and a validation suite.
+- Reusable OpenCode global instructions and skills.
 - Starter templates for product security, threat, test, performance and
   environment documentation.
 - A verified register of external standards and tool versions.
@@ -23,7 +30,7 @@ quality and AI-agent rules. Standard version: **v1.0** (document ID
   configuration or customer contracts. Those belong in each product's restricted
   documentation.
 - Legal conclusions, certifications or compliance claims. References to OWASP or
-  NIST are frameworks, not certificates.
+  NIST are frameworks, not certificates. A completed checklist is not compliance.
 - Deployment approvals, branch protection or CI enforcement by themselves.
   Instructions guide agents; CI, protected branches, least-privilege credentials,
   human review and production access controls enforce behaviour.
@@ -31,28 +38,87 @@ quality and AI-agent rules. Standard version: **v1.0** (document ID
   any new tracking SDK. This repository covers defensive security, privacy,
   availability, testing, reliability and internal documentation only.
 
+## The toolkit at a glance
+
+**Assess, test, secure, and improve** every BloomCore application with the same
+repeatable process instead of reconstructing it per project.
+
+| Capability | Where |
+|---|---|
+| Safety and authorisation framework | `toolkit/docs/SAFETY_AND_AUTHORISATION.md` |
+| Scope record validation and preflight | `toolkit/bloomcore_sec/` (CLI) |
+| 7 specialist OpenCode agents | `agents/` |
+| 16 modular OpenCode skills | `skills/` |
+| Tool integrations: Semgrep, Trivy, gitleaks, ZAP, Nuclei, Strix | `configs/`, skills, CLI |
+| ASVS 5.0 and WSTG mappings | `standards/ASVS_5_MAPPING.md`, `standards/WSTG_MAPPING.md` |
+| Specialist testing procedures | `standards/AUTHENTICATION_TESTING.md`, `TENANT_ISOLATION_TESTING.md`, `FINANCIAL_INTEGRITY_TESTING.md`, `DATA_PROTECTION_TESTING.md`, `INFRASTRUCTURE_SECURITY.md`, `API_SECURITY_TESTING.md` |
+| Findings and evidence standard | `toolkit/docs/FINDING_AND_EVIDENCE_STANDARD.md` |
+| 20 assessment/report templates | `templates/security-assessment/` |
+| Evaluated-tools register | `tools/EVALUATED_TOOLS_REGISTER.md` |
+| Project security profiles | `configs/profiles/`, `profiles/` |
+| Validation suite | `toolkit/validate.py`, `toolkit/tests/` |
+
+**Safety principle:** make attacks difficult, limit what an attacker can do,
+detect incidents quickly, recover safely, and establish clear responsibilities if
+something goes wrong. An assessment demonstrates whether those properties hold;
+it does not create them.
+
+## Quick start
+
+```bash
+# 1. Verify the toolkit itself
+python toolkit/validate.py
+
+# 2. Create an assessment workspace
+cd toolkit
+python -m bloomcore_sec scope new --out ../assessments/BC-SAT-2026-001/scope.json \
+  --application "Example App" --profile local
+
+# 3. Validate authorisation (must exit 0)
+python -m bloomcore_sec scope validate --record ../assessments/BC-SAT-2026-001/scope.json
+
+# 4. Check a target before contacting it
+python -m bloomcore_sec preflight --record ../assessments/BC-SAT-2026-001/scope.json \
+  --action passive --target http://127.0.0.1:8080
+```
+
+Full walkthrough: `docs/QUICK_START.md`. Operating procedure:
+`toolkit/docs/WORKFLOW_GUIDE.md`.
+
+## The safety framework, in one table
+
+| Profile | Permits | Ceiling |
+|---|---|---|
+| `local` isolated lab | Passive, active non-destructive, and approved destructive/exploit tests on a resettable environment | 50 rps, concurrency 16 |
+| `staging` controlled | Passive and active non-destructive, with explicit authorisation | 20 rps, concurrency 8 |
+| `production` live | Passive by default; active only with two independent approvals; destructive never | 5 rps, concurrency 2 |
+
+Enforced in code, not just documented. `preflight` refuses rather than warning.
+Exit code 3 is a refusal: read it, do not route around it.
+
 ## Install on a developer machine
 
 1. Clone this private repository with a GitHub-authenticated account.
 2. Copy `opencode/AGENTS.md` and merge it into `~/.config/opencode/AGENTS.md`.
    Preserve unrelated rules; back up the original first.
-3. Copy `opencode/skills/bloomcore-secure-engineering/` to
-   `~/.config/opencode/skills/bloomcore-secure-engineering/`. Confirm the skill ID
-   is exactly `bloomcore-secure-engineering`.
+3. Copy `opencode/skills/bloomcore-secure-engineering/` and `skills/` into
+   `~/.config/opencode/skills/`, and `agents/` into `~/.config/opencode/agents/`.
 4. Merge the `references.bloomcore-standards` entry from
    `opencode/OPENCODE_ADOPTION_GUIDE.md` into the existing
    `~/.config/opencode/opencode.json(c)`. Do not replace the whole file.
 5. In each product repository, merge `templates/AGENTS.md` into the root
-   `AGENTS.md`, pin the adopted version and add the canonical repository URL.
+   `AGENTS.md`, pin the adopted versions and add the canonical repository URL.
 
-A private repository reference requires valid GitHub authentication on the
-machine. If cloning or fetching fails, keep the locally installed skill and
-instructions and report the blocker rather than making the repository public.
+A private repository reference requires valid GitHub authentication. If cloning
+fails, keep the locally installed skill and instructions and report the blocker
+rather than making the repository public.
+
+Detail: `docs/INSTALL_AND_ADOPTION.md`.
 
 ## Adopt a pinned version in a product
 
-- Record the adopted version in the product's root `AGENTS.md` and security
-  profile.
+- Record the adopted standard version **and** toolkit version in the product's
+  root `AGENTS.md` and security profile.
 - Products upgrade deliberately after reviewing `changelog/CHANGELOG.md` and the
   references register.
 - Do not silently change a product's adopted version during a release.
@@ -66,17 +132,44 @@ instructions and report the blocker rather than making the repository public.
 2. Re-check primary sources in `references/REFERENCES_AND_VERSION_REGISTER.md`.
    Never replace a final standard with a draft as a normative gate.
 3. Review by the BloomCore owner or delegated engineering reviewer.
-4. Merge to `main`, add a dated changelog entry, and tag a new standard version.
+4. Merge to `main`, add a dated changelog entry, and tag a new version.
 5. Products then opt into the new version through their own reviewed update.
 
-No security requirement may be silently lowered. Corrections to the supplied
-baseline are recorded in the changelog with the original text and reason.
+No security requirement may be silently lowered. Corrections are recorded in the
+changelog with the original text and reason. Changing a safety control requires
+its own reviewed proposal — see `docs/VERSIONING_AND_MAINTENANCE.md`.
 
 ## Enforcement
 
 Required checks, protected branches, required reviews, secret scanning, least
 privilege, manual production approval and monitored release procedures provide
 enforcement. A green test suite or an agent following this standard is not proof
-of security or production readiness. Each product must define its own stack
-specific CI workflow after inspecting real scripts, dependencies, services and
-secrets. See `templates/TEST_STRATEGY.md` for the gate categories.
+of security or production readiness.
+
+**The toolkit is a capability, not a certificate.** It cannot make an
+unauthorised test authorised, and passing its checks does not mean an application
+is secure.
+
+## Repository layout
+
+```
+standard/        BC-SEC-STD-001 v1.0
+opencode/        existing global instructions, adoption guide, original skill
+agents/          7 specialist security agents
+skills/          16 modular skills
+toolkit/         Python CLI, safety framework, tests, validator, operating docs
+configs/         ZAP, nuclei, semgrep, trivy, gitleaks, project-profile templates
+rules/           BloomCore Semgrep and Nuclei rules
+standards/       specialist testing procedures, ASVS/WSTG mappings, CI guidance
+templates/       product templates + 20 security-assessment templates
+tools/           evaluated-tools register
+profiles/        per-application security profiles
+docs/            repository-level guides
+evidence/        evidence conventions (contents excluded from git)
+references/      standards and version register
+changelog/       dated change history
+```
+
+## Documentation index
+
+`docs/README.md` routes every question to the right document.

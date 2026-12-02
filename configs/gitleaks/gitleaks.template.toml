@@ -1,0 +1,56 @@
+# BloomCore gitleaks configuration template
+#
+# Purpose: detect credentials before they are committed. The allowlist is
+# deliberately narrow: a broad allowlist is the usual reason secret scanning
+# stops finding real secrets.
+#
+# Verify syntax with:  gitleaks detect --config <this> --source . --no-git
+# Verified against gitleaks 8.30.x configuration format.
+
+title = "BloomCore secret scanning"
+
+[extend]
+# Extend the built-in default ruleset rather than replacing it.
+useDefault = true
+
+[[rules]]
+id = "bloomcore-internal-token"
+description = "BloomCore internal service token prefix"
+# Synthetic placeholder pattern: replace with real internal prefixes if used.
+regex = '''bc_(live|test)_[0-9a-zA-Z]{32}'''
+tags = ["bloomcore", "token"]
+
+[[rules]]
+id = "bloomcore-provider-key"
+description = "Third-party provider key referenced in BloomCore code"
+regex = '''(?i)(provider|payment)_(secret|key)\s*[:=]\s*["'][0-9a-zA-Z]{20,}["']'''
+tags = ["bloomcore", "provider"]
+
+[allowlist]
+description = "BloomCore allowlist - narrow and justified"
+# Synthetic fixtures and documented placeholders are not secrets.
+paths = [
+  '''toolkit/tests/fixtures/.*''',
+  '''.*\.md$''',
+  '''docs/.*\.example\..*''',
+]
+regexes = [
+  # Explicit placeholders used in templates and documentation.
+  '''(?i)(CHANGE-ME|EXAMPLE|PLACEHOLDER|REDACTED|your-api-key|TODO)''',
+  # Environment variable *references*, not values.
+  '''\$\{[A-Z_]+\}''',
+  '''process\.env\.[A-Z_]+''',
+]
+stopwords = [
+  "example",
+  "placeholder",
+  "synthetic",
+  "redacted",
+]
+
+# Notes
+# 1. Do not add a path to the allowlist because it produces "too many findings".
+#    Triage the findings and fix the leaks.
+# 2. A historical leak still exists in Git history. Rotation is mandatory; the
+#    allowlist only stops the noise, it does not remove the credential.
+# 3. Run in CI on every push (with --redact) and at release time on full history.

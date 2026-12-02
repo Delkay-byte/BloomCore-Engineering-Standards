@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!--
+  BloomCore ZAP context template (synthetic example).
+
+  This file defines WHAT is scanned. It is a template: replace every value
+  marked CHANGE-ME. Do not commit a filled-in copy containing real hostnames,
+  credentials or tokens to this repository. Keep the real context in the
+  product's restricted assessment workspace.
+
+  Verified against ZAP 2.17.x context file structure. Validate with the
+  documented Docker invocation in toolkit/docs/TOOLS.md (the flags contain
+  double hyphens, which cannot be reproduced inside an XML comment).
+-->
+<configuration>
+  <context>
+    <!-- CHANGE-ME: unique name for the assessment -->
+    <name>BloomCore-SyntheticLab</name>
+    <desc>Template context. Loopback-only synthetic lab.</desc>
+
+    <!--
+      Scope restriction. This is the hard boundary. ZAP will not attack
+      anything outside these patterns, including URLs discovered by the spider,
+      unless explicitly added here.
+    -->
+    <includePaths>
+      <includePath>http://127\.0\.0\.1:8080/.*</includePath>
+    </includePaths>
+    <excludePaths>
+      <!-- Never scan logout: it invalidates the test session. -->
+      <excludePath>http://127\.0\.0\.1:8080/.*logout.*</excludePath>
+      <!-- Avoid third-party payment/provider redirects entirely. -->
+      <excludePath>https://.*\.example-provider\.com/.*</excludePath>
+    </excludePaths>
+
+    <!--
+      Authentication. `username` must match the value passed as the username
+      option on the CLI (toolkit: scan-web, username flag). Passwords come from
+      ZAP's own authentication settings and must never be written into this file.
+      Example shown for form-based auth; adapt method to the real app and
+      record the change in the assessment authorisation record.
+    -->
+    <authentication>
+      <type>2</type>
+      <loginUrl>http://127.0.0.1:8080/login</loginUrl>
+      <loginPageUrl>http://127.0.0.1:8080/login</loginPageUrl>
+      <loginRequestData><![CDATA[username={%username%}&password={%password%}]]></loginRequestData>
+    </authentication>
+
+    <users>
+      <user>
+        <!-- CHANGE-ME: test account identifier only, never a real person. -->
+        <name>bc-synthetic-customer</name>
+        <enabled>true</enabled>
+        <username>bc-synthetic-customer</username>
+      </user>
+    </users>
+
+    <!--
+      Technology and structural hints. Keep empty until the product profile
+      says otherwise: guessing here produces noisy, misleading alerts.
+    -->
+    <technology>
+      <include>Db</include>
+      <include>Language</include>
+      <include>OS</include>
+      <include>SCM</include>
+      <include>WS</include>
+    </technology>
+  </context>
+</configuration>

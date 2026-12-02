@@ -1,0 +1,32 @@
+{
+  "@version": "2.17.1",
+  "site": [
+    {
+      "alerts": [
+        {
+          "pluginid": "10038",
+          "alert": "Synthetic fixture: missing security headers",
+          "name": "Synthetic fixture: missing security headers",
+          "riskdesc": "Medium (High)",
+          "risk": "Medium",
+          "confidence": "Medium",
+          "desc": "Fixture only.",
+          "solution": "Add the header.",
+          "reference": "https://owasp.org/www-project-secure-headers/",
+          "cweid": "693",
+          "instances": [ { "uri": "http://127.0.0.1:8080/" } ]
+        },
+        {
+          "pluginid": "10021",
+          "alert": "Synthetic fixture: server banner disclosure",
+          "name": "Synthetic fixture: server banner disclosure",
+          "riskdesc": "Low (High)",
+          "confidence": "High",
+          "desc": "Fixture only.",
+          "solution": "Suppress the banner.",
+          "instances": []
+        }
+      ]
+    }
+  ]
+}

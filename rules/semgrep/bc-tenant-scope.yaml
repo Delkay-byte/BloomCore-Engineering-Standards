@@ -1,0 +1,75 @@
+# BloomCore custom Semgrep rules — multi-tenant query scoping
+#
+# PURPOSE: flag data-access calls that look like they query a tenant-scoped
+# table without a tenant predicate. This is the single most common cause of
+# cross-tenant data leaks.
+#
+# BEFORE ENABLING: replace the placeholder model names below with the real ones
+# from the product. An unadapted rule produces noise, not findings.
+#
+#   placeholder models: invoice, customer, transaction, document
+#   placeholder tenant columns: tenantId, businessId, branchId
+#
+# Verify against a fixture before relying on it:
+#   semgrep scan --config rules/semgrep/bc-tenant-scope.yaml <fixture-dir> --json
+
+rules:
+  - id: bloomcore.tenant-scope.query-without-tenant
+    languages: [typescript, javascript]
+    severity: WARNING
+    message: >-
+      A tenant-scoped model is queried without a tenant predicate. Derive the
+      tenant from the authenticated session and include it in the query, or use
+      the shared tenant-scoping helper.
+    metadata:
+      category: security
+      confidence: MEDIUM
+      cwe:
+        - "CWE-639: Authorization Bypass Through User-Controlled Key"
+      bloomcore:
+        area: tenant_isolation
+        review: required
+    patterns:
+      # A find-by-id style call on a tenant-scoped model...
+      - pattern-either:
+          - pattern: |
+              $MODEL.findOne({ where: { id: $ID } })
+          - pattern: |
+              $MODEL.findByPk($ID)
+          - pattern: |
+              $MODEL.findOne({ where: { $FIELD: $VALUE } })
+      # ...where none of the tenant columns appear in the object literal.
+      - pattern-not: |
+          $MODEL.findOne({ where: { ..., tenantId: $T, ... } })
+      - pattern-not: |
+          $MODEL.findOne({ where: { ..., businessId: $T, ... } })
+      - pattern-not: |
+          $MODEL.findOne({ where: { ..., branchId: $T, ... } })
+      - metavariable-regex:
+          metavariable: $MODEL
+          regex: (?i)(invoice|customer|transaction|document)
+
+  - id: bloomcore.tenant-scope.raw-query-without-tenant
+    languages: [typescript, javascript]
+    severity: WARNING
+    message: >-
+      Raw SQL against a tenant-scoped table with no tenant clause. Prefer a
+      parameterised query that includes the tenant predicate from the session.
+    metadata:
+      category: security
+      confidence: LOW
+      cwe:
+        - "CWE-639: Authorization Bypass Through User-Controlled Key"
+      bloomcore:
+        area: tenant_isolation
+        review: required
+    patterns:
+      - pattern-either:
+          - pattern: $DB.query("$SQL", ...)
+          - pattern: $DB.raw("$SQL", ...)
+      - metavariable-regex:
+          metavariable: $SQL
+          regex: (?is).*\b(from|update|delete\s+from)\s+(invoices|customers|transactions|documents)\b.*
+      - metavariable-regex:
+          metavariable: $SQL
+          regex: (?is)^(?!.*\b(tenant_id|business_id|branch_id)\b).*$

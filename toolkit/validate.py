@@ -1,0 +1,338 @@
+#!/usr/bin/env python3
+"""Repository self-validation.
+
+Run from the repository root:
+
+    python toolkit/validate.py            # everything
+    python toolkit/validate.py --quick    # skip the slow filesystem scan
+
+This checks the toolkit itself. It never scans a live target. Exit code 0 means
+every check passed; any other value means at least one check failed.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+import tomllib
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+TOOLKIT = ROOT / "toolkit"
+
+SECRET_PATTERNS = [
+    ("aws_access_key", re.compile(r"AKIA[0-9A-Z]{16}")),
+    ("github_token", re.compile(r"gh[pousr]_[A-Za-z0-9]{20,}")),
+    ("slack_token", re.compile(r"xox[baprs]-[A-Za-z0-9-]{10,}")),
+    ("private_key", re.compile(r"-----BEGIN (RSA |EC |OPENSSH |PGP )?PRIVATE KEY-----")),
+    ("openai_key", re.compile(r"sk-[A-Za-z0-9]{32,}")),
+    ("generic_bearer", re.compile(r"(?i)bearer\s+[A-Za-z0-9._-]{30,}")),
+]
+
+EXPECTED_AGENTS = {
+    "security-auditor",
+    "penetration-tester",
+    "api-security-tester",
+    "auth-security-tester",
+    "tenant-isolation-tester",
+    "financial-integrity-tester",
+    "security-remediation-reviewer",
+}
+
+EXPECTED_SKILLS = {
+    "bloomcore-security-assessment",
+    "bloomcore-strix-testing",
+    "bloomcore-zap-testing",
+    "bloomcore-nuclei-testing",
+    "bloomcore-semgrep-review",
+    "bloomcore-trivy-scanning",
+    "bloomcore-owasp-asvs",
+    "bloomcore-owasp-wstg",
+    "bloomcore-authentication-testing",
+    "bloomcore-api-security-testing",
+    "bloomcore-tenant-isolation-testing",
+    "bloomcore-financial-integrity-testing",
+    "bloomcore-data-protection-testing",
+    "bloomcore-infrastructure-security",
+    "bloomcore-security-remediation",
+    "bloomcore-security-reporting",
+}
+
+EXPECTED_TEMPLATES = {
+    "01_ASSESSMENT_PLAN.md",
+    "02_AUTHORISATION_AND_SCOPE.md",
+    "03_ARCHITECTURE_REVIEW.md",
+    "04_TOOL_EXECUTION_LOG.md",
+    "05_FINDINGS_REGISTER.md",
+    "06_ASVS_VERIFICATION_MATRIX.md",
+    "07_WSTG_TESTING_MATRIX.md",
+    "08_AUTHENTICATION_ASSESSMENT.md",
+    "09_API_SECURITY_ASSESSMENT.md",
+    "10_TENANT_ISOLATION_ASSESSMENT.md",
+    "11_FINANCIAL_INTEGRITY_ASSESSMENT.md",
+    "12_DATA_PROTECTION_ASSESSMENT.md",
+    "13_INFRASTRUCTURE_ASSESSMENT.md",
+    "14_REMEDIATION_PLAN.md",
+    "15_RETEST_REPORT.md",
+    "16_UNRESOLVED_RISK_REGISTER.md",
+    "17_EXECUTIVE_SUMMARY.md",
+    "18_FINAL_ASSESSMENT_REPORT.md",
+    "19_INCIDENT_RESPONSE_RECORD.md",
+    "20_RECOVERY_AND_RESTORATION_EVIDENCE.md",
+}
+
+
+class Report:
+    def __init__(self) -> None:
+        self.failures: list[str] = []
+        self.passes: list[str] = []
+
+    def check(self, name: str, ok: bool, detail: str = "") -> bool:
+        if ok:
+            self.passes.append(name)
+        else:
+            self.failures.append(f"{name}: {detail}" if detail else name)
+        return ok
+
+    def summary(self) -> str:
+        lines = [f"passed: {len(self.passes)}  failed: {len(self.failures)}"]
+        for failure in self.failures:
+            lines.append(f"  FAIL {failure}")
+        return "\n".join(lines)
+
+
+def parse_frontmatter(path: Path) -> dict:
+    text = path.read_text(encoding="utf-8")
+    if not text.startswith("---"):
+        return {}
+    end = text.find("\n---", 3)
+    if end == -1:
+        return {}
+    block = text[3:end]
+    data: dict = {}
+    key = None
+    for raw in block.splitlines():
+        if not raw.strip() or raw.lstrip().startswith("#"):
+            continue
+        if raw.startswith("  - ") or raw.startswith("- "):
+            item = raw.strip()[2:]
+            if key and isinstance(data.get(key), list):
+                data[key].append(item)
+            continue
+        if ":" in raw and not raw.startswith(" "):
+            key, _, value = raw.partition(":")
+            key = key.strip()
+            value = value.strip()
+            data[key] = value if value else []
+    return data
+
+
+def check_python_package(report: Report) -> None:
+    sys.path.insert(0, str(TOOLKIT))
+    try:
+        import bloomcore_sec  # noqa: F401
+        from bloomcore_sec import findings, preflight, report as rep, runner, scope  # noqa: F401
+    except Exception as exc:  # pragma: no cover
+        report.check("toolkit package imports", False, str(exc))
+        return
+    report.check("toolkit package imports", True)
+
+    for name in ("__init__", "cli", "errors", "findings", "preflight", "report", "runner", "scope"):
+        report.check(f"module present: {name}", (TOOLKIT / "bloomcore_sec" / f"{name}.py").is_file())
+
+
+def check_agents(report: Report) -> None:
+    agents_dir = ROOT / "agents"
+    found = set()
+    for path in sorted(agents_dir.glob("*.md")) if agents_dir.is_dir() else []:
+        found.add(path.stem)
+        meta = parse_frontmatter(path)
+        report.check(f"agent frontmatter: {path.name}", bool(meta.get("description")), "missing description")
+        mode = meta.get("mode")
+        report.check(
+            f"agent mode valid: {path.name}",
+            mode in ("primary", "subagent", "all"),
+            f"mode={mode!r}",
+        )
+        body = path.read_text(encoding="utf-8")
+        report.check(
+            f"agent names itself: {path.name}",
+            f"# {path.stem}" in body,
+            "body should start with an H1 matching the file name",
+        )
+    missing = EXPECTED_AGENTS - found
+    extra = found - EXPECTED_AGENTS
+    report.check("all expected agents present", not missing, f"missing {sorted(missing)}")
+    report.check("no unexpected agent files", not extra, f"extra {sorted(extra)}")
+
+
+def check_skills(report: Report) -> None:
+    skills_dir = ROOT / "skills"
+    found = set()
+    for path in sorted(skills_dir.glob("*/SKILL.md")) if skills_dir.is_dir() else []:
+        skill_id = path.parent.name
+        found.add(skill_id)
+        meta = parse_frontmatter(path)
+        report.check(f"skill description: {skill_id}", bool(meta.get("description")), "missing description")
+        name = meta.get("name", "")
+        report.check(
+            f"skill name matches folder: {skill_id}",
+            name in (skill_id, skill_id),
+            f"frontmatter name={name!r}",
+        )
+        body = path.read_text(encoding="utf-8")
+        report.check(f"skill has H1: {skill_id}", body.count("\n# ") >= 1)
+        # Skills must not claim compliance or certification.
+        lowered = body.lower()
+        for bad in ("is compliant", "certified compliant", "guarantees security"):
+            report.check(f"skill avoids compliance claim: {skill_id}", bad not in lowered, f"found {bad!r}")
+    missing = EXPECTED_SKILLS - found
+    extra = found - EXPECTED_SKILLS
+    report.check("all expected skills present", not missing, f"missing {sorted(missing)}")
+    report.check("no unexpected skills", not extra, f"extra {sorted(extra)}")
+
+
+def check_templates(report: Report) -> None:
+    tdir = ROOT / "templates" / "security-assessment"
+    found = {p.name for p in tdir.glob("*.md")} if tdir.is_dir() else set()
+    missing = EXPECTED_TEMPLATES - found
+    extra = found - EXPECTED_TEMPLATES
+    report.check("all 20 assessment templates present", not missing, f"missing {sorted(missing)}")
+    report.check("no unexpected templates", not extra, f"extra {sorted(extra)}")
+    for name in sorted(found):
+        text = (tdir / name).read_text(encoding="utf-8")
+        report.check(f"template is labelled: {name}", "TEMPLATE" in text, "add a TEMPLATE status line")
+
+
+def check_configs(report: Report) -> None:
+    for path in sorted((ROOT / "configs" / "zap").glob("*.xml")) + sorted(
+        (ROOT / "configs" / "zap").glob("*.conf")
+    ):
+        try:
+            ET.parse(path)
+            report.check(f"xml config parses: {path.name}", True)
+        except ET.ParseError as exc:
+            report.check(f"xml config parses: {path.name}", False, str(exc))
+
+    for path in sorted((ROOT / "configs" / "gitleaks").glob("*.toml")):
+        try:
+            with open(path, "rb") as handle:
+                tomllib.load(handle)
+            report.check(f"toml config parses: {path.name}", True)
+        except tomllib.TOMLDecodeError as exc:
+            report.check(f"toml config parses: {path.name}", False, str(exc))
+
+    profile = ROOT / "configs" / "profiles" / "PROJECT_PROFILE.template.yaml"
+    if profile.is_file():
+        text = profile.read_text(encoding="utf-8")
+        report.check("project profile template has schema", "bloomcore-project-profile/v1" in text)
+        report.check("project profile template has required_modules", "required_modules:" in text)
+
+
+def check_scope_fixtures(report: Report) -> None:
+    from bloomcore_sec import scope as S
+
+    fixture = TOOLKIT / "tests" / "fixtures" / "scope-local.json"
+    report.check("scope fixture exists", fixture.is_file())
+    if fixture.is_file():
+        ok, problems = S.validate_file(fixture)
+        report.check("scope fixture validates", ok, "; ".join(problems))
+
+
+def check_secrets(report: Report) -> None:
+    skip = {".git", "node_modules", "__pycache__"}
+    for path in ROOT.rglob("*"):
+        if not path.is_file() or any(part in skip for part in path.parts):
+            continue
+        if path.suffix.lower() not in (".md", ".py", ".json", ".yaml", ".yml", ".toml", ".xml", ".txt", ".ini", ".conf"):
+            continue
+        try:
+            text = path.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        for label, pattern in SECRET_PATTERNS:
+            if pattern.search(text):
+                # The validator file itself contains the patterns; skip it.
+                if path.name == "validate.py":
+                    continue
+                report.check(f"no secret pattern ({label}) in {path.relative_to(ROOT)}", False)
+    report.check("secret pattern scan completed", True)
+
+
+def check_gitignore(report: Report) -> None:
+    path = ROOT / ".gitignore"
+    report.check(".gitignore exists", path.is_file())
+    if path.is_file():
+        text = path.read_text(encoding="utf-8")
+        for pattern in ("evidence/", "assessments/", "*.local.json", ".env"):
+            report.check(f".gitignore covers {pattern}", pattern in text, "add the pattern")
+
+
+def check_changelog(report: Report) -> None:
+    path = ROOT / "changelog" / "CHANGELOG.md"
+    report.check("changelog exists", path.is_file())
+    if path.is_file():
+        text = path.read_text(encoding="utf-8")
+        report.check("changelog has a v1.1 entry", "v1.1" in text)
+
+
+def check_stdlib_only(report: Report) -> None:
+    allowed = set(sys.stdlib_module_names) | {"bloomcore_sec"}
+    for path in (TOOLKIT / "bloomcore_sec").glob("*.py"):
+        text = path.read_text(encoding="utf-8")
+        for line in text.splitlines():
+            match = re.match(r"^\s*(?:from|import)\s+([A-Za-z_][\w.]*)", line)
+            if not match:
+                continue
+            top = match.group(1).split(".")[0]
+            if top in ("yaml",):
+                continue  # optional, guarded by ImportError
+            if top not in allowed:
+                report.check(
+                    f"stdlib only: {path.name}",
+                    False,
+                    f"imports {top}",
+                )
+                return
+    report.check("toolkit imports standard library only", True)
+
+
+def run_unit_tests(report: Report) -> None:
+    proc = subprocess.run(
+        [sys.executable, "-m", "unittest", "discover", "-s", str(TOOLKIT / "tests"), "-q"],
+        capture_output=True,
+        text=True,
+        cwd=str(ROOT),
+    )
+    report.check("unit test suite passes", proc.returncode == 0, proc.stderr.strip()[-800:])
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Validate the toolkit repository")
+    parser.add_argument("--quick", action="store_true", help="skip the filesystem secret scan")
+    args = parser.parse_args()
+
+    report = Report()
+    check_python_package(report)
+    check_agents(report)
+    check_skills(report)
+    check_templates(report)
+    check_configs(report)
+    check_scope_fixtures(report)
+    check_gitignore(report)
+    check_changelog(report)
+    check_stdlib_only(report)
+    run_unit_tests(report)
+    if not args.quick:
+        check_secrets(report)
+
+    print(report.summary())
+    return 0 if not report.failures else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
