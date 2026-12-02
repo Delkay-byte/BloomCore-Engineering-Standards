@@ -28,6 +28,13 @@ zap-api-report*.json
 gitleaks-report*.json
 strix_runs/
 
+# The synthetic test fixtures are committed source, not scan output. They must be
+# re-included: the patterns above match by filename anywhere in the tree, which
+# previously left three fixtures untracked and made a fresh clone fail its tests.
+# Negate the files, not just the directory — negating a directory does not
+# re-include files that a later pattern already matched.
+!toolkit/tests/fixtures/*
+
 # --- Local configuration that may hold internal detail ---
 *.local.json
 *.local.yaml

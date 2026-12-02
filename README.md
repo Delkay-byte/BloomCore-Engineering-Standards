@@ -6,7 +6,7 @@ that puts them into practice.
 
 - Standard version: **v1.0** (`BC-SEC-STD-001`) —
   `standard/BLOOMCORE_SECURE_ENGINEERING_AND_QUALITY_STANDARD.md`
-- Toolkit version: **v1.1.1** — this repository
+- Toolkit version: **v1.1.2** — this repository
 - Status: existing standard unchanged; toolkit added alongside it
 
 ## What this repository governs

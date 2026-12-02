@@ -1,0 +1,37 @@
+{
+  "version": "1.187.0",
+  "results": [
+    {
+      "check_id": "bloomcore.javascript.lang.security.audit.unsafe-sql",
+      "path": "src/api/reports.ts",
+      "start": { "line": 42, "col": 5 },
+      "end": { "line": 42, "col": 60 },
+      "extra": {
+        "message": "Synthetic fixture: query string built from request input",
+        "severity": "ERROR",
+        "fingerprint": "synthetic-fixture-1",
+        "metadata": {
+          "category": "security",
+          "confidence": "HIGH",
+          "cwe": ["CWE-89: Improper Neutralization of Special Elements used in an SQL Command"],
+          "references": ["https://owasp.org/Top10/A03_2021-Injection/"],
+          "remediation": "Use parameterised queries."
+        }
+      }
+    },
+    {
+      "check_id": "bloomcore.typescript.lang.correctness.no-eval",
+      "path": "src/util/expr.ts",
+      "start": { "line": 11, "col": 3 },
+      "end": { "line": 11, "col": 20 },
+      "extra": {
+        "message": "Synthetic fixture: dynamic code evaluation",
+        "severity": "WARNING",
+        "fingerprint": "synthetic-fixture-2",
+        "metadata": { "category": "security", "confidence": "MEDIUM" }
+      }
+    }
+  ],
+  "errors": [],
+  "paths": { "scanned": ["src/api/reports.ts", "src/util/expr.ts"] }
+}
