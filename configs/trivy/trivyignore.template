@@ -1,0 +1,31 @@
+# BloomCore Trivy governance template
+#
+# A `.trivyignore` file suppresses findings. Every suppression is an accepted
+# risk and needs: the identifier, a reason, an owner and an expiry date.
+#
+# Trivy does not enforce expiry itself. This repository's `toolkit/validate.py`
+# checks expiry for ignores that follow the annotation format below.
+#
+# Copy this to the product repository as `.trivyignore` and fill it in.
+# Syntax: one ID per line. Lines starting with `#` are comments.
+# Trivy also accepts an expiry comment; keep BloomCore's annotation for
+# readability and review tooling.
+
+# Format (the validator reads these three keys from the comment block above an ID):
+#   BC-REASON: <why this is not exploitable or not applicable>
+#   BC-OWNER: <named role>
+#   BC-EXPIRES: YYYY-MM-DD
+
+# Example (disabled - remove the leading '#' and replace with a real ID):
+# BC-REASON: Package is not used at runtime; only present in a build-only tool.
+# BC-OWNER: Backend lead
+# BC-EXPIRES: 2026-06-30
+# CVE-2026-0001
+
+# Guidance
+# 1. Never ignore by severity alone. Ignore specific IDs.
+# 2. Prefer upgrading. An ignore is a last resort with a dated plan.
+# 3. Re-review at every release that touches the affected dependency.
+# 4. A secret finding may never be ignored without rotating the credential first.
+# 5. Do not ignore a CRITICAL vulnerability in a component reachable from the
+#    internet without a written owner decision recorded in the risk register.

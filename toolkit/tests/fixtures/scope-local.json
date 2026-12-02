@@ -1,0 +1,53 @@
+{
+  "schema": "bloomcore-scope/v1",
+  "assessment_id": "BC-SAT-FIXTURE-001",
+  "application": "SyntheticFixture",
+  "repository": "https://github.com/Delkay-byte/example-app",
+  "commit": "0000000",
+  "branch": "main",
+  "profile": "local",
+  "environments": [
+    {
+      "id": "local-lab",
+      "profile": "local",
+      "base_urls": [
+        "http://127.0.0.1:8080"
+      ],
+      "hosts": [
+        "127.0.0.1"
+      ]
+    }
+  ],
+  "authorised_actions": {
+    "passive": true,
+    "active_nondestructive": true,
+    "active_intrusive": false,
+    "destructive": false
+  },
+  "prohibited": [
+    "denial_of_service",
+    "credential_stuffing",
+    "data_deletion"
+  ],
+  "test_accounts": [
+    {
+      "role": "customer",
+      "username_ref": "env:BC_TEST_USER"
+    }
+  ],
+  "rate_limits": {
+    "requests_per_second": 5,
+    "concurrency": 2,
+    "max_duration_minutes": 30
+  },
+  "authoriser": {
+    "name": "Synthetic Fixture Authoriser",
+    "approval_ref": "fixture-only"
+  },
+  "operator": {
+    "name": "Synthetic Fixture Operator"
+  },
+  "expires": "2099-12-31T00:00:00+00:00",
+  "data_handling": "synthetic_only",
+  "emergency_stop": "STOP"
+}

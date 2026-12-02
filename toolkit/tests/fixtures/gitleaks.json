@@ -1,0 +1,12 @@
+[
+  {
+    "RuleID": "generic-api-key",
+    "Description": "Synthetic fixture secret",
+    "File": "src/config/synthetic.ts",
+    "StartLine": 7,
+    "EndLine": 7,
+    "Commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "Secret": "REDACTED_FIXTURE_VALUE",
+    "Match": "REDACTED_FIXTURE_VALUE"
+  }
+]

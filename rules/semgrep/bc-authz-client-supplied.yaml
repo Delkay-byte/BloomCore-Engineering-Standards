@@ -1,0 +1,62 @@
+# BloomCore custom Semgrep rules — client-supplied authorisation values
+#
+# PURPOSE: flag code that reads tenant, role, or permission identity from the
+# request body/query instead of from the authenticated session. This is the
+# mechanism behind most broken-access-control findings.
+#
+# ADAPT: the property names below are examples. Replace with the real field
+# names from the product before enabling.
+
+rules:
+  - id: bloomcore.authz.tenant-from-request-body
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      Tenant identity is read from the request body/query. Derive it from the
+      authenticated session instead; a client-supplied tenant id is an
+      authorisation bypass.
+    metadata:
+      category: security
+      confidence: HIGH
+      cwe:
+        - "CWE-639: Authorization Bypass Through User-Controlled Key"
+        - "CWE-602: Client-Side Enforcement of Server-Side Security"
+      bloomcore:
+        area: authorization
+        review: required
+    patterns:
+      - pattern-either:
+          - pattern: $REQ.body.tenantId
+          - pattern: $REQ.body.businessId
+          - pattern: $REQ.body.branchId
+          - pattern: $REQ.query.tenantId
+          - pattern: $REQ.query.businessId
+          - pattern: $REQ.query.branchId
+      # A deliberate comparison against the session is a legitimate guard, not a
+      # source of authority. Allow that one shape so false positives stay rare.
+      - pattern-not-inside: |
+          if (<... $REQ.body.tenantId ...> !== $SESSION.tenantId) { ... }
+
+  - id: bloomcore.authz.role-from-request
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      Role or permission is read from client input. Authorisation must come from
+      the server-side session, not from a value the caller can set.
+    metadata:
+      category: security
+      confidence: HIGH
+      cwe:
+        - "CWE-602: Client-Side Enforcement of Server-Side Security"
+        - "CWE-269: Improper Privilege Management"
+      bloomcore:
+        area: authorization
+        review: required
+    patterns:
+      - pattern-either:
+          - pattern: $REQ.body.role
+          - pattern: $REQ.body.roles
+          - pattern: $REQ.body.permissions
+          - pattern: $REQ.query.role
+          - pattern: $REQ.headers["x-role"]
+          - pattern: $REQ.headers["x-user-role"]

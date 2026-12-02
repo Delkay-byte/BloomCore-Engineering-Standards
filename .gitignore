@@ -1,0 +1,66 @@
+# Generated, local-only artefacts.
+# Committed content is the toolkit, standards, templates and rules — not
+# assessment results, evidence, or local secrets.
+
+# --- Assessment workspaces (contain internal hostnames and evidence) ---
+assessments/
+evidence/
+reports/
+
+# Keep the conventions document that explains those exclusions.
+!evidence/
+evidence/*
+!evidence/README.md
+
+# Generated reports for a specific application
+*.report.json
+*.report.md
+*.report.html
+
+# --- Tool output ---
+*.sarif
+semgrep.json
+trivy*.json
+nuclei*.jsonl
+zap-report*.json
+zap-report*.html
+zap-api-report*.json
+gitleaks-report*.json
+strix_runs/
+
+# --- Local configuration that may hold internal detail ---
+*.local.json
+*.local.yaml
+.env
+.env.*
+!.env.example
+scope.local.json
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# --- Node (fixtures / tooling) ---
+node_modules/
+npm-debug.log*
+
+# --- OS and editor ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# --- Local secrets and keys (defence in depth; never add these) ---
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+secrets.*
