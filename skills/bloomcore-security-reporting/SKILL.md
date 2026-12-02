@@ -10,7 +10,7 @@ understand what was tested, what was found, and what remains unknown — without
 overstating any of it.
 
 Full guidance: `toolkit/docs/WORKFLOW_GUIDE.md` and
-`templates/FINAL_SECURITY_ASSESSMENT_REPORT.md`.
+`templates/security-assessment/18_FINAL_ASSESSMENT_REPORT.md`.
 
 ## Structure
 

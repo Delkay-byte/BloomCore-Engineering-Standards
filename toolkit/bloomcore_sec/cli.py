@@ -297,7 +297,7 @@ def cmd_scan_web(args) -> int:
     for rule in args.zap_config or []:
         extra += ["-z", f"-config {rule}"]
 
-    result = runner.run("docker", [*common, script, *extra], dry_run=args.dry_run, workdir=args.evidence_dir, label=f"zap-{args.action}", timeout=args.timeout)
+    result = runner.run("docker", [*common, script, *extra], dry_run=args.dry_run, workdir=args.evidence_dir, label=f"zap-{args.action}", timeout=args.timeout, authorization=decision.authorization())
     runner.emit(("command: " + " ".join(result.command)) if args.dry_run else f"zap exit={result.exit_code} report={Path(args.evidence_dir) / 'zap-report.json'}")
     return 0
 
@@ -336,7 +336,7 @@ def cmd_scan_api(args) -> int:
         args_list += ["-c", args.config]
     if args.safe:
         args_list += ["-S"]
-    result = runner.run("docker", args_list, dry_run=args.dry_run, workdir=args.evidence_dir, label="zap-api", timeout=args.timeout)
+    result = runner.run("docker", args_list, dry_run=args.dry_run, workdir=args.evidence_dir, label="zap-api", timeout=args.timeout, authorization=decision.authorization())
     runner.emit(("command: " + " ".join(result.command)) if args.dry_run else f"zap-api exit={result.exit_code}")
     return 0
 
@@ -361,7 +361,7 @@ def cmd_scan_nuclei(args) -> int:
         args_list = [a for a in args_list if a not in ("-jsonl-export", str(Path(args.out)))]
         args_list.append("-tl")
 
-    result = runner.run("nuclei", args_list, dry_run=args.dry_run, workdir=args.evidence_dir, label="nuclei", timeout=args.timeout)
+    result = runner.run("nuclei", args_list, dry_run=args.dry_run, workdir=args.evidence_dir, label="nuclei", timeout=args.timeout, authorization=decision.authorization())
     runner.emit(("command: " + " ".join(result.command)) if args.dry_run else f"nuclei exit={result.exit_code} output={args.out}")
     return 0
 
@@ -375,7 +375,7 @@ def cmd_strix(args) -> int:
         args_list += ["--instruction", args.instruction]
     if args.scan_mode:
         args_list += ["--scan-mode", args.scan_mode]
-    result = runner.run("strix", args_list, dry_run=args.dry_run, workdir=args.evidence_dir, label="strix", timeout=args.timeout)
+    result = runner.run("strix", args_list, dry_run=args.dry_run, workdir=args.evidence_dir, label="strix", timeout=args.timeout, authorization=decision.authorization())
     runner.emit(("command: " + " ".join(result.command)) if args.dry_run else f"strix exit={result.exit_code}")
     return 0
 

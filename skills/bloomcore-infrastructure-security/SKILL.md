@@ -91,4 +91,4 @@ This is mostly configuration review and operational verification, not scanning.
 
 - `bloomcore-trivy-scanning` — IaC and container checks.
 - `bloomcore-data-protection-testing` — data classification and encryption.
-- `templates/INFRASTRUCTURE_ASSESSMENT.md`
+- `templates/security-assessment/13_INFRASTRUCTURE_ASSESSMENT.md`

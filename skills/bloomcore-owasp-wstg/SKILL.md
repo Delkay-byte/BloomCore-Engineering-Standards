@@ -101,4 +101,4 @@ Referencing WSTG for these areas overstates what the guide says.
 
 - `bloomcore-owasp-asvs` — the requirements side.
 - `standards/WSTG_MAPPING.md` — the full matrix.
-- `templates/WSTG_TESTING_MATRIX.md` — the record template.
+- `templates/security-assessment/07_WSTG_TESTING_MATRIX.md` — the record template.

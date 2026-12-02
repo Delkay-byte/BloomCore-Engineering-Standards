@@ -15,7 +15,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from . import __version__
-from .errors import SafetyRefusal
+from .errors import SafetyRefusal, ToolUnavailable
 from .scope import MAX_CONCURRENCY, MAX_RPS, PROFILES, ScopeRecord
 
 # Repository-level guard: this toolkit repository must never be pointed at a
@@ -78,12 +78,23 @@ class PreflightDecision:
         return "\n".join(lines)
 
     def require_allowed(self) -> None:
-        if not self.allowed:
-            detail = "\n".join(f"- {c.name}: {c.detail}" for c in self.failures)
-            raise SafetyRefusal(
-                "preflight refused this operation. Fix these checks or obtain "
-                f"written authorisation:\n{detail}"
+        if self.allowed:
+            return
+        failures = self.failures
+        # Distinguish "you have not installed the tool" from "you are not
+        # authorised". Both refuse, but the operator's next action differs, and
+        # the documented exit-code contract says so (3 = refused, 4 = tool).
+        if failures and all(c.name.startswith("tool_present:") for c in failures):
+            tool = failures[0].name.split(":", 1)[1]
+            raise ToolUnavailable(
+                f"{tool} is required by this command but is not on PATH. Install it "
+                "(see toolkit/docs/TOOLS.md) or use --dry-run to inspect the command."
             )
+        detail = "\n".join(f"- {c.name}: {c.detail}" for c in failures)
+        raise SafetyRefusal(
+            "preflight refused this operation. Fix these checks or obtain "
+            f"written authorisation:\n{detail}"
+        )
 
     def to_dict(self) -> dict:
         return {
@@ -98,6 +109,22 @@ class PreflightDecision:
             "targets": [t.__dict__ for t in self.targets],
             "notes": self.notes,
         }
+
+    def authorization(self):
+        """Mint an ExecutionAuthorization for run().
+
+        Refuses unless the decision allowed the action, so a refused preflight
+        cannot be turned into a runnable token.
+        """
+        from .runner import ExecutionAuthorization
+
+        self.require_allowed()
+        return ExecutionAuthorization(
+            assessment_id=self.assessment_id,
+            action=self.action,
+            targets=tuple(t.host for t in self.targets),
+            toolkit_version=self.toolkit_version,
+        )
 
 
 def parse_target(raw: str) -> Target:

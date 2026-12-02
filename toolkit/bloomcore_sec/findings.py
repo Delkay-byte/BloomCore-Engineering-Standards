@@ -261,11 +261,28 @@ def _iter_jsonl(path: Path):
             raise UsageError(f"{path}:{lineno}: invalid JSON line: {exc}") from exc
 
 
+def _list_of(value, path: Path, what: str) -> list:
+    """Coerce a tool's array field, refusing a wrong shape with a clear error.
+
+    A tool output whose shape drifted (or a corrupted file) must produce a
+    UsageError, not an AttributeError deep in a normaliser.
+    """
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        raise UsageError(
+            f"{path}: expected {what} to be a list, got {type(value).__name__}"
+        )
+    return value
+
+
 def from_semgrep(path: Path, application: str, tool_version: str | None = None) -> list[Finding]:
     data = _read_json(path)
-    results = data.get("results", []) if isinstance(data, dict) else []
+    results = _list_of(data.get("results") if isinstance(data, dict) else None, path, "results")
     out: list[Finding] = []
     for idx, item in enumerate(results, 1):
+        if not isinstance(item, dict):
+            raise UsageError(f"{path}: results[{idx}] is not an object")
         extra = item.get("extra", {}) or {}
         meta = extra.get("metadata", {}) or {}
         check_id = _text(item.get("check_id"))
@@ -297,7 +314,7 @@ def from_trivy(path: Path, application: str, tool_version: str | None = None) ->
     data = _read_json(path)
     out: list[Finding] = []
     counter = 0
-    results = data.get("Results", []) if isinstance(data, dict) else []
+    results = _list_of(data.get("Results") if isinstance(data, dict) else None, path, "Results")
     for result in results:
         target = _text(result.get("Target"))
         kind = _text(result.get("Class") or result.get("Type"))
@@ -403,8 +420,10 @@ def from_zap(path: Path, application: str, tool_version: str | None = None) -> l
     if isinstance(data, dict):
         if isinstance(data.get("alerts"), list):
             alerts = data["alerts"]
-        for site in data.get("site", []) or []:
-            alerts.extend(site.get("alerts", []) or [])
+        for site in _list_of(data.get("site"), path, "site"):
+            if not isinstance(site, dict):
+                raise UsageError(f"{path}: site entry is not an object")
+            alerts.extend(_list_of(site.get("alerts"), path, "site.alerts"))
     out: list[Finding] = []
     for idx, alert in enumerate(alerts, 1):
         risk = _text(alert.get("riskdesc") or alert.get("risk"))
@@ -437,7 +456,8 @@ def from_zap(path: Path, application: str, tool_version: str | None = None) -> l
 
 def from_gitleaks(path: Path, application: str, tool_version: str | None = None) -> list[Finding]:
     data = _read_json(path)
-    items = data if isinstance(data, list) else data.get("findings", [])
+    items = data if isinstance(data, list) else _list_of(
+        data.get("findings") if isinstance(data, dict) else None, path, "findings")
     out: list[Finding] = []
     for idx, item in enumerate(items or [], 1):
         out.append(

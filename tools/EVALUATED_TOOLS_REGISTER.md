@@ -16,6 +16,27 @@ compatibility, install complexity, false-positive character, overlap, value.
 
 ---
 
+## Integration validation status
+
+Honest per-tool status as of 2026-12-02. "Documented" is not "tested".
+
+| Tool | Wrapper | CLI flags verified against | Executed against a real binary | Notes |
+|---|---|---|---|---|
+| semgrep | `scan-source` | Official CLI reference | **Yes** — 1.187.0 installed in an isolated venv; custom rules run over a synthetic fixture; wrapper + normalise + gate verified end to end | The only tool with a true end-to-end execution |
+| trivy | `scan-deps`, `scan-image`, `scan-iac`, `scan-sbom` | Official CLI reference pages | No | Argv construction and dry-run verified; normaliser tested with synthetic fixtures only |
+| gitleaks | `scan-secrets` | Official README | No | Argv and normaliser verified with fixtures |
+| zap | `scan-web`, `scan-api` | ZAP Docker baseline/API scan docs | No | Docker present on the review host; image not pulled and no scan run. Context/policy XML syntax validated |
+| nuclei | `scan-nuclei` | Running guide + upstream `main.go` flag definitions | No | Not installed on the review host. Template/exclusion argv verified by dry-run only |
+| strix | `strix` | Official README | No | Not installed; needs Docker + an LLM key. Argv verified by dry-run only |
+
+Consequences of this table:
+
+- Do not describe the toolkit as having "tested all integrations".
+- Do not run Trivy/Nuclei/ZAP for the first time against anything other than the
+  local lab, because their argv has not yet been proven against a live binary.
+- The first use of each unexecuted tool should be treated as an integration test,
+  with the command reviewed (`--dry-run`) before it runs.
+
 ## Adopted
 
 | Tool | Version | Purpose | Licence | Maintenance | Platforms | Recommended use | Limitations | Install |

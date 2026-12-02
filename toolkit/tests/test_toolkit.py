@@ -26,6 +26,52 @@ from bloomcore_sec import scope as S  # noqa: E402
 from bloomcore_sec.errors import SafetyRefusal, UsageError  # noqa: E402
 
 FIXTURES = HERE.parent / "fixtures"
+ROOT = HERE.parents[2]
+
+
+def parse_frontmatter(path: Path) -> dict:
+    """Read agent frontmatter, including ordered (action, resource, effect) rules."""
+    text = path.read_text(encoding="utf-8")
+    data: dict = {}
+    if not text.startswith("---"):
+        return data
+    end = text.find("\n---", 3)
+    if end == -1:
+        return data
+    block = text[3:end]
+
+    rules: list[dict] = []
+    current: dict = {}
+    shell_rules: list[str] = []
+    for raw in block.splitlines():
+        stripped = raw.strip()
+        # Strip the YAML list marker, which is the part that broke the first
+        # version of this parser: "- action: shell" must read as "action: shell".
+        if stripped.startswith("- "):
+            if current:
+                rules.append(current)
+                if current.get("action") == "shell" and current.get("resource"):
+                    shell_rules.append(current["resource"])
+            current = {}
+            stripped = stripped[2:]
+        if stripped.startswith("action:"):
+            current["action"] = stripped.split(":", 1)[1].strip()
+        elif stripped.startswith("resource:"):
+            current["resource"] = stripped.split(":", 1)[1].strip().strip('"').strip("'")
+        elif stripped.startswith("effect:"):
+            current["effect"] = stripped.split(":", 1)[1].strip()
+        elif stripped.startswith("mode:"):
+            data["mode"] = stripped.split(":", 1)[1].strip()
+        elif stripped.startswith("description:"):
+            data["description"] = stripped.split(":", 1)[1].strip()
+    if current:
+        rules.append(current)
+        if current.get("action") == "shell" and current.get("resource"):
+            shell_rules.append(current["resource"])
+
+    data["rules"] = rules
+    data["_shell_rules"] = shell_rules
+    return data
 
 
 def _base_record(**overrides) -> dict:
@@ -327,6 +373,253 @@ class ReportTests(unittest.TestCase):
     def test_invalid_finding_rejected(self):
         with self.assertRaises(UsageError):
             self.build([{"id": "bad"}])
+
+
+class RunnerEnforcementTests(unittest.TestCase):
+    """Regression tests for the preflight-authority requirement on network tools.
+
+    Before this control, any code could call runner.run() with an arbitrary argv
+    and reach any host. These tests would all have failed then.
+    """
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_network_tool_without_authorization_is_refused(self):
+        from bloomcore_sec import runner
+
+        with self.assertRaises(SafetyRefusal):
+            runner.run(
+                "nuclei", ["-u", "https://victim.example"], dry_run=False,
+                workdir=self._tmp.name, label="x", timeout=5,
+            )
+
+    def test_docker_and_strix_are_network_tools(self):
+        from bloomcore_sec import runner
+
+        for tool in ("docker", "strix", "nuclei"):
+            with self.subTest(tool=tool):
+                self.assertIn(tool, runner.NETWORK_TOOLS)
+                with self.assertRaises(SafetyRefusal):
+                    runner.run(tool, ["run", "x"], dry_run=False,
+                               workdir=self._tmp.name, label="x", timeout=5)
+
+    def test_non_network_tools_need_no_authorization(self):
+        from bloomcore_sec import runner
+
+        for tool in ("semgrep", "trivy", "gitleaks"):
+            with self.subTest(tool=tool):
+                self.assertNotIn(tool, runner.NETWORK_TOOLS)
+
+    def test_duck_typed_authorization_is_refused(self):
+        from bloomcore_sec import runner
+
+        class Fake:
+            permits_network = True
+            targets = ()
+            action = "passive"
+            assessment_id = "x"
+
+        with self.assertRaises(SafetyRefusal):
+            runner.run("nuclei", ["-u", "https://x.example"], dry_run=False,
+                       workdir=self._tmp.name, label="x", timeout=5, authorization=Fake())
+
+    def test_authorization_that_does_not_permit_network_is_refused(self):
+        from bloomcore_sec import runner
+
+        token = runner.ExecutionAuthorization(
+            assessment_id="A", action="not_an_action", targets=("127.0.0.1",)
+        )
+        with self.assertRaises(SafetyRefusal):
+            runner.run("nuclei", ["-u", "http://127.0.0.1"], dry_run=False,
+                       workdir=self._tmp.name, label="x", timeout=5, authorization=token)
+
+    def test_argv_host_outside_authorization_is_refused(self):
+        from bloomcore_sec import runner
+
+        token = runner.ExecutionAuthorization(
+            assessment_id="A", action="passive", targets=("127.0.0.1",)
+        )
+        with self.assertRaises(SafetyRefusal):
+            runner.run("nuclei", ["-u", "https://other.example"], dry_run=False,
+                       workdir=self._tmp.name, label="x", timeout=5, authorization=token)
+
+    def test_authorization_is_immutable(self):
+        from bloomcore_sec import runner
+
+        token = runner.ExecutionAuthorization(
+            assessment_id="A", action="passive", targets=("127.0.0.1",)
+        )
+        with self.assertRaises(AttributeError):
+            token.targets = ("anything",)
+
+    def test_refused_preflight_cannot_mint_authorization(self):
+        record = S.ScopeRecord(_base_record(), "<test>")
+        decision = P.preflight(record, "passive", ["https://not-in-scope.example"])
+        self.assertFalse(decision.allowed)
+        with self.assertRaises(SafetyRefusal):
+            decision.authorization()
+
+    def test_missing_tool_raises_tool_unavailable_not_refusal(self):
+        """The documented exit codes distinguish 3 (refused) from 4 (tool missing)."""
+        from bloomcore_sec.errors import ToolUnavailable
+
+        record = S.ScopeRecord(_base_record(), "<test>")
+        decision = P.preflight(
+            record, "passive", ["http://127.0.0.1:8080"],
+            tool="definitely-not-installed-tool-xyz", require_tool=True,
+        )
+        self.assertFalse(decision.allowed)
+        with self.assertRaises(ToolUnavailable):
+            decision.require_allowed()
+
+    def test_scope_refusal_still_raises_safety_refusal(self):
+        record = S.ScopeRecord(_base_record(), "<test>")
+        decision = P.preflight(record, "passive", ["https://not-in-scope.example"])
+        with self.assertRaises(SafetyRefusal):
+            decision.require_allowed()
+
+    def test_allowed_preflight_mints_authorization(self):
+        record = S.ScopeRecord(_base_record(), "<test>")
+        decision = P.preflight(record, "passive", ["http://127.0.0.1:8080"])
+        self.assertTrue(decision.allowed)
+        token = decision.authorization()
+        self.assertTrue(token.permits_network)
+        self.assertEqual(token.targets, ("127.0.0.1",))
+        self.assertEqual(token.assessment_id, "BC-SAT-TEST-001")
+
+
+    def test_evidence_files_cannot_escape_evidence_dir(self):
+        """A label containing traversal must not write outside the evidence dir."""
+        from bloomcore_sec import runner
+
+        tmp = Path(self._tmp.name)
+        for label in ("../../etc/passwd", "..\\..\\windows", "..", "."):
+            with self.subTest(label=label):
+                result = runner.run(
+                    sys.executable, ["-c", "print(1)"], dry_run=False,
+                    workdir=tmp, label=label, timeout=15,
+                )
+                written = Path(result.stdout_path).resolve()
+                self.assertEqual(written.parent, tmp.resolve())
+
+    def test_normal_label_is_preserved(self):
+        from bloomcore_sec import runner
+
+        result = runner.run(
+            sys.executable, ["-c", "print(1)"], dry_run=False,
+            workdir=self._tmp.name, label="semgrep", timeout=15,
+        )
+        self.assertEqual(Path(result.stdout_path).name, "semgrep.stdout.log")
+
+
+class MalformedOutputTests(unittest.TestCase):
+    """A drifted or corrupted tool output must fail cleanly, not crash.
+
+    These cases previously raised AttributeError (unhandled, exit 5) from inside
+    a normaliser when an array field had the wrong shape.
+    """
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def write(self, name: str, content: str) -> Path:
+        path = self.dir / name
+        path.write_text(content, encoding="utf-8")
+        return path
+
+    def test_wrong_shaped_arrays_raise_usage_error(self):
+        cases = [
+            ("semgrep", "x.json", '{"results": "not-a-list"}'),
+            ("semgrep", "y.json", '{"results": [1, 2]}'),
+            ("trivy", "z.json", '{"Results": "not-a-list"}'),
+            ("zap", "a.json", '{"site": "not-a-list"}'),
+            ("zap", "b.json", '{"site": [1]}'),
+            ("zap", "c.json", '{"site": [{"alerts": "no"}]}'),
+            ("gitleaks", "d.json", '{"findings": "not-a-list"}'),
+        ]
+        for tool, name, content in cases:
+            with self.subTest(tool=tool, name=name):
+                path = self.write(name, content)
+                with self.assertRaises(UsageError):
+                    F.normalise(tool, path, "SyntheticFixture")
+
+    def test_empty_and_minimal_outputs_are_not_errors(self):
+        cases = [
+            ("trivy", "e.json", '{"SchemaVersion": 2}'),
+            ("zap", "f.json", '{"@version": "2.17"}'),
+            ("nuclei", "g.jsonl", ""),
+            ("semgrep", "h.json", '{"results": []}'),
+        ]
+        for tool, name, content in cases:
+            with self.subTest(tool=tool):
+                path = self.write(name, content)
+                self.assertEqual(F.normalise(tool, path, "SyntheticFixture"), [])
+
+    def test_invalid_json_raises_usage_error(self):
+        path = self.write("bad.json", "{not json")
+        with self.assertRaises(UsageError):
+            F.normalise("semgrep", path, "SyntheticFixture")
+
+    def test_bad_jsonl_line_raises_usage_error(self):
+        path = self.write("bad.jsonl", '{"a": 1}\nNOT JSON\n')
+        with self.assertRaises(UsageError):
+            F.normalise("nuclei", path, "SyntheticFixture")
+
+
+class AgentPermissionTests(unittest.TestCase):
+    """Structural checks on agent frontmatter."""
+
+    def test_auditor_can_run_a_real_git_read_command(self):
+        """A permission that matches no real subcommand is a silent no-op."""
+        import fnmatch
+
+        meta = parse_frontmatter(ROOT / "agents" / "security-auditor.md")
+        shell_rules = meta.get("_shell_rules", [])
+        # The pattern must match at least one read-only git command an auditor needs.
+        wanted = ["git log", "git show", "git diff", "git status"]
+        matched = [
+            cmd for cmd in wanted
+            if any(fnmatch.fnmatch(cmd, pat) for pat in shell_rules)
+        ]
+        self.assertTrue(
+            matched,
+            f"security-auditor shell permissions match none of {wanted}; got {shell_rules}",
+        )
+
+    def test_every_agent_denies_edit_except_coordinator(self):
+        for path in (ROOT / "agents").glob("*.md"):
+            meta = parse_frontmatter(path)
+            body = path.read_text(encoding="utf-8")
+            if path.stem == "penetration-tester":
+                self.assertIn("effect: ask", body)
+                continue
+            with self.subTest(agent=path.stem):
+                self.assertIn("effect: deny", body)
+
+    def test_shell_wildcard_allow_is_reviewed(self):
+        """No agent may silently ALLOW all shell commands.
+
+        A catch-all shell rule with effect `ask` is acceptable: it prompts a
+        human. `allow` on `*` would let the agent run anything unattended,
+        which defeats the point of the permission list.
+        """
+        for path in (ROOT / "agents").glob("*.md"):
+            meta = parse_frontmatter(path)
+            with self.subTest(agent=path.stem):
+                for rule in meta["rules"]:
+                    if rule.get("action") == "shell" and rule.get("resource") == "*":
+                        self.assertNotEqual(
+                            rule.get("effect"), "allow",
+                            f"{path.stem} silently allows unrestricted shell",
+                        )
 
 
 class CliTests(unittest.TestCase):

@@ -68,8 +68,8 @@ still read `TODO`, which a reviewer must reject.
 ## 3. Environment profiles and what each permits
 
 The three profiles exist because a test that is routine in a disposable lab is
-irresponsible in production. The ceilings below are enforced in code, not just
-documented.
+irresponsible in production. The ceilings below are enforced by `preflight` for
+every command that goes through the toolkit (see §4.1 for the limits of that).
 
 ### Profile 1 — Local isolated security lab (`local`)
 
@@ -144,10 +144,52 @@ python -m bloomcore_sec preflight --record assessments/BC-SAT-2026-001/scope.jso
   --action passive --target http://127.0.0.1:8080 --json
 ```
 
-Exit code `0` means allowed, `3` means refused. A refusal is information, not an
-obstacle: read the failing check, correct the record or the target, or obtain
-written authorisation. **Never** work around a refusal by editing the code,
-widening a target, lowering a ceiling, or rerunning with different flags.
+Exit code `0` means allowed, `3` means refused, `4` means the tool is missing. A
+refusal is information, not an obstacle: read the failing check, correct the
+record or the target, or obtain written authorisation. **Never** work around a
+refusal by editing the code, widening a target, lowering a ceiling, or rerunning
+with different flags.
+
+### 4.1 What is technically enforced, and what is not
+
+Be precise about this. Overstating it is how a framework gets trusted more than it
+deserves.
+
+**Technically enforced (the code refuses):**
+
+- `preflight()` is the only way to obtain an `ExecutionAuthorization`.
+- `runner.run()` refuses to execute a **network-capable** tool (`nuclei`, `docker`,
+  `strix`) without a valid `ExecutionAuthorization`. The token is type-checked, is
+  immutable, records the permitted action, and its target set is cross-checked
+  against any absolute URL in the argv. A refused preflight cannot mint one.
+- Local tools (`semgrep`, `trivy`, `gitleaks`) do not require a token, because they
+  do not contact a target.
+- Evidence output filenames are sanitised so a label cannot write outside the
+  evidence directory.
+- Arguments are passed as an argv list with `shell=False`; there is no shell
+  interpolation.
+- Scope records are validated against a strict schema; unknown fields are rejected.
+
+**Advisory, not technically enforced:**
+
+- An agent that is granted shell access can invoke `semgrep`, `trivy`, `nuclei` or
+  `docker` **directly**, bypassing this toolkit entirely. The token control only
+  covers calls that go through `runner.run()`. It is a guard against forgetting the
+  check, not a sandbox.
+- A determined in-process caller can construct its own `ExecutionAuthorization`
+  object. Python cannot prevent that. Real isolation is an OS/container boundary.
+- The agent `permissions:` blocks in `agents/*.md` are enforced by the OpenCode
+  host, not by this repository. This repository can only check that they are
+  present and sane.
+- The rate ceilings and action grants are only enforced when the wrapper is used.
+- Nothing here prevents a human from editing a scope record to widen it. The
+  record is evidence of authorisation, not a cryptographic proof of it.
+
+**Therefore:** the toolkit makes the safe path the easy path and makes accidental
+scope creep fail closed. It does not make an untrusted agent safe. If you need
+that guarantee, run assessment work in an isolated container with no credentials
+and no network route to production, and review the command that will run before
+you approve it (`--dry-run` exists for exactly this).
 
 ## 5. Emergency stop
 

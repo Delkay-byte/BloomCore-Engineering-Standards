@@ -39,9 +39,9 @@ Repeat this block per finding.
 
 ### [ID] — [Title]
 
-- **Severity / status / confidence:** 
-- **Category / component:** 
-- **Endpoint or location:** 
+- **Severity / status / confidence:**
+- **Category / component:**
+- **Endpoint or location:**
 - **Standard refs:** [ASVS / WSTG / CWE]
 - **Discovered:** [date] · **Tool:** [tool + version or "manual"]
 

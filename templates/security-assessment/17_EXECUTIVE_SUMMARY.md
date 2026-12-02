@@ -19,8 +19,8 @@ issues that should change a release decision?]
 could do what, and what decision is required.]
 
 1. **[Impact in one line]** — [what it means for the business] — [decision needed]
-2. 
-3. 
+2.
+3.
 
 ## Issues being handled in the normal backlog
 

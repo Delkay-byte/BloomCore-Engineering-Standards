@@ -148,9 +148,15 @@ def check_python_package(report: Report) -> None:
 def check_agents(report: Report) -> None:
     agents_dir = ROOT / "agents"
     found = set()
+    # Real git subcommands an agent might legitimately be granted. A permission
+    # pattern that matches none of them is a silent no-op (this caught
+    # "git read*", which is not a git command).
+    real_git_reads = ["git log", "git show", "git diff", "git status", "git rev-parse"]
+
     for path in sorted(agents_dir.glob("*.md")) if agents_dir.is_dir() else []:
         found.add(path.stem)
         meta = parse_frontmatter(path)
+        text = path.read_text(encoding="utf-8")
         report.check(f"agent frontmatter: {path.name}", bool(meta.get("description")), "missing description")
         mode = meta.get("mode")
         report.check(
@@ -158,12 +164,27 @@ def check_agents(report: Report) -> None:
             mode in ("primary", "subagent", "all"),
             f"mode={mode!r}",
         )
-        body = path.read_text(encoding="utf-8")
         report.check(
             f"agent names itself: {path.name}",
-            f"# {path.stem}" in body,
+            f"# {path.stem}" in text,
             "body should start with an H1 matching the file name",
         )
+        # Catch permission patterns that match no real command.
+        shell_rules = re.findall(r'action:\s*shell\s*\n\s*resource:\s*"([^"]+)"', text)
+        for pattern in shell_rules:
+            if pattern == "*":
+                continue
+            if pattern.startswith("git "):
+                import fnmatch
+
+                if not any(fnmatch.fnmatch(cmd, pattern) for cmd in real_git_reads):
+                    report.check(
+                        f"git permission is real: {path.name}",
+                        False,
+                        f"{pattern!r} matches no git subcommand an agent would run",
+                    )
+        report.check(f"agent git permissions resolvable: {path.name}", True)
+
     missing = EXPECTED_AGENTS - found
     extra = found - EXPECTED_AGENTS
     report.check("all expected agents present", not missing, f"missing {sorted(missing)}")
@@ -280,6 +301,40 @@ def check_changelog(report: Report) -> None:
         report.check("changelog has a v1.1 entry", "v1.1" in text)
 
 
+def check_doc_links(report: Report) -> None:
+    """Catch backticked repo paths that do not exist.
+
+    Knowledge of the two known v1.0-baseline dangling references is explicit
+    here rather than silently ignored, so a new broken link still fails.
+    """
+    known_baseline_gaps = {
+        # Pre-existing in v1.0, left untouched by the toolkit release.
+        "docs/security/SECURITY_PROFILE.md",
+        "templates/bloomcore-secure-engineering/SKILL.md",
+    }
+    pattern = re.compile(
+        r"`((?:toolkit|agents|skills|standards|templates|configs|rules|docs|profiles"
+        r"|tools|evidence|changelog|references|opencode)/[A-Za-z0-9_./-]+)`"
+    )
+    missing: set[str] = set()
+    for md in ROOT.rglob("*.md"):
+        if ".git" in str(md):
+            continue
+        text = md.read_text(encoding="utf-8", errors="ignore")
+        for match in pattern.finditer(text):
+            target = match.group(1)
+            if target.endswith("/"):
+                continue
+            if not (ROOT / target).exists():
+                missing.add(target)
+    unexpected = {m for m in missing if m not in known_baseline_gaps}
+    report.check(
+        "documentation links resolve",
+        not unexpected,
+        f"broken references: {sorted(unexpected)}",
+    )
+
+
 def check_stdlib_only(report: Report) -> None:
     allowed = set(sys.stdlib_module_names) | {"bloomcore_sec"}
     for path in (TOOLKIT / "bloomcore_sec").glob("*.py"):
@@ -326,6 +381,7 @@ def main() -> int:
     check_gitignore(report)
     check_changelog(report)
     check_stdlib_only(report)
+    check_doc_links(report)
     run_unit_tests(report)
     if not args.quick:
         check_secrets(report)

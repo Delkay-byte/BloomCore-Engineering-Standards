@@ -74,4 +74,4 @@ Record these as new findings with the same severity rules.
 
 - `agents/security-remediation-reviewer.md`
 - `standards/REMEDIATION_AND_RETEST.md`
-- `templates/REMEDIATION_PLAN.md`, `templates/RETEST_REPORT.md`
+- `templates/security-assessment/14_REMEDIATION_PLAN.md`, `templates/security-assessment/15_RETEST_REPORT.md`

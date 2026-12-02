@@ -6,7 +6,7 @@ that puts them into practice.
 
 - Standard version: **v1.0** (`BC-SEC-STD-001`) —
   `standard/BLOOMCORE_SECURE_ENGINEERING_AND_QUALITY_STANDARD.md`
-- Toolkit version: **v1.1.0** — this repository
+- Toolkit version: **v1.1.1** — this repository
 - Status: existing standard unchanged; toolkit added alongside it
 
 ## What this repository governs
@@ -93,8 +93,15 @@ Full walkthrough: `docs/QUICK_START.md`. Operating procedure:
 | `staging` controlled | Passive and active non-destructive, with explicit authorisation | 20 rps, concurrency 8 |
 | `production` live | Passive by default; active only with two independent approvals; destructive never | 5 rps, concurrency 2 |
 
-Enforced in code, not just documented. `preflight` refuses rather than warning.
-Exit code 3 is a refusal: read it, do not route around it.
+Enforced in code for calls that go through the toolkit: `preflight` refuses rather
+than warning, and network-capable tools (`nuclei`, `docker`, `strix`) refuse to run
+without a preflight authorisation token. Exit code 3 is a refusal, 4 is a missing
+tool: read it, do not route around it.
+
+This is **not** a sandbox. An agent with shell access can still call a scanner
+directly, and the OpenCode `permissions:` blocks are enforced by the host, not by
+this repository. `toolkit/docs/SAFETY_AND_AUTHORISATION.md` §4.1 states exactly what
+is enforced and what is advisory. Do not read the framework as a guarantee.
 
 ## Install on a developer machine
 
