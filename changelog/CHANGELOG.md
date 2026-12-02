@@ -3,6 +3,34 @@
 All notable changes to the shared standard are recorded here with date,
 version, author/reviewer and rationale. Do not silently alter requirements.
 
+## v1.1.2 — 2026-12-02 — commit the test fixtures
+
+**Type:** Corrective patch found during post-merge verification.
+
+**Defect (High, fixed).** Three synthetic fixtures
+(`toolkit/tests/fixtures/semgrep.json`, `trivy.json`, `nuclei.jsonl`) were never
+committed. `.gitignore` patterns intended for scan output (`semgrep.json`,
+`trivy*.json`, `nuclei*.jsonl`) matched them by filename anywhere in the tree.
+Local tests passed only because the files existed on the development machine; a
+**fresh clone failed 9 of 59 tests**, and `python toolkit/validate.py` on a fresh
+clone would fail its normaliser checks.
+
+This was missed by the pre-push review, which validated the working tree rather
+than a clean checkout. That is the lesson recorded here: validate the artefact
+that will actually be cloned.
+
+**Fix.**
+- `.gitignore` now re-includes `toolkit/tests/fixtures/*` explicitly, by file
+  pattern rather than directory (negating a directory does not re-include files a
+  later pattern already matched). Real scan output remains ignored: verified with
+  `git check-ignore` in both directions.
+- The three fixtures are committed.
+- `toolkit/validate.py` gained a `check_fixtures_tracked` guard that compares the
+  fixtures on disk with the git index and fails if any is untracked.
+
+**Verification.** A fresh `git clone` of `main` was checked out and, after this
+change, runs the full suite cleanly.
+
 ## v1.1.1 — 2026-12-02 — pre-push security review corrections
 
 **Type:** Corrective patch to v1.1.0. **No v1.0 requirement changed.** The

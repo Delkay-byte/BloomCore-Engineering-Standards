@@ -1,0 +1,52 @@
+{
+  "SchemaVersion": 2,
+  "ArtifactName": "synthetic-fixture",
+  "ArtifactType": "filesystem",
+  "Results": [
+    {
+      "Target": "package-lock.json",
+      "Class": "lang-pkgs",
+      "Type": "npm",
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2026-0001",
+          "PkgName": "synthetic-package",
+          "InstalledVersion": "1.2.3",
+          "FixedVersion": "1.2.4",
+          "Severity": "HIGH",
+          "Title": "Synthetic fixture dependency vulnerability",
+          "Description": "Fixture only. Not a real advisory."
+        }
+      ]
+    },
+    {
+      "Target": "deploy/values.yaml",
+      "Class": "config",
+      "Type": "helm",
+      "Misconfigurations": [
+        {
+          "ID": "KSV-0001",
+          "Title": "Synthetic fixture: container runs as root",
+          "Severity": "MEDIUM",
+          "Description": "Fixture only.",
+          "Resolution": "Set runAsNonRoot: true",
+          "Status": "FAIL",
+          "CauseMetadata": { "Resource": "Deployment/example" }
+        }
+      ]
+    },
+    {
+      "Target": "config/.env.example",
+      "Class": "secret",
+      "Secrets": [
+        {
+          "RuleID": "generic-api-key",
+          "Title": "Synthetic fixture secret",
+          "Severity": "HIGH",
+          "StartLine": 3,
+          "Match": "SYNTHETIC_PLACEHOLDER_VALUE"
+        }
+      ]
+    }
+  ]
+}

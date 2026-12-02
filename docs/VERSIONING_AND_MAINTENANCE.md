@@ -4,7 +4,7 @@
 
 1. **Standard version** — `BC-SEC-STD-001` v1.0. Changes only through the review
    process. A product pins the version it follows.
-2. **Toolkit version** — `1.1.1` for the security testing and assurance toolkit
+2. **Toolkit version** — `1.1.2` for the security testing and assurance toolkit
    (this release). Independent of the standard version, because tools change
    faster than requirements.
 
@@ -69,7 +69,7 @@ python -m unittest discover -s toolkit/tests -v
 Then check the references register for stale versions. Mark anything unverified as
 unverified rather than leaving a stale date.
 
-## This release (1.1.1)
+## This release (1.1.2)
 
 v1.1.0 added the security testing and assurance toolkit alongside the existing
 standard, without changing any v1.0 requirement. v1.1.1 corrects defects found by

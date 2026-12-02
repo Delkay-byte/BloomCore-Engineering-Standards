@@ -301,6 +301,42 @@ def check_changelog(report: Report) -> None:
         report.check("changelog has a v1.1 entry", "v1.1" in text)
 
 
+def check_fixtures_tracked(report: Report) -> None:
+    """Test fixtures must be committed, not merely present on this machine.
+
+    A previous release left three fixtures untracked because .gitignore patterns
+    for scan output matched them by filename. Local tests passed because the files
+    existed; a fresh clone failed nine tests. This compares the fixtures on disk
+    against the git index so that gap cannot recur.
+    """
+    fixtures = TOOLKIT / "tests" / "fixtures"
+    if not fixtures.is_dir():
+        report.check("fixtures directory exists", False, str(fixtures))
+        return
+    on_disk = sorted(p.name for p in fixtures.iterdir() if p.is_file())
+    report.check("fixtures directory is populated", bool(on_disk), "no fixture files found")
+
+    try:
+        listing = subprocess.run(
+            ["git", "ls-files", str(fixtures.relative_to(ROOT))],
+            capture_output=True, text=True, cwd=str(ROOT), check=False,
+        )
+    except OSError:
+        report.check("git available for fixture check", False, "git not runnable")
+        return
+    if listing.returncode != 0:
+        report.check("fixture tracking check ran", False, listing.stderr.strip()[:200])
+        return
+
+    tracked = {Path(p).name for p in listing.stdout.splitlines() if p.strip()}
+    untracked = [name for name in on_disk if name not in tracked]
+    report.check(
+        "every test fixture is committed",
+        not untracked,
+        f"untracked fixtures (a fresh clone would fail its tests): {untracked}",
+    )
+
+
 def check_doc_links(report: Report) -> None:
     """Catch backticked repo paths that do not exist.
 
@@ -381,6 +417,7 @@ def main() -> int:
     check_gitignore(report)
     check_changelog(report)
     check_stdlib_only(report)
+    check_fixtures_tracked(report)
     check_doc_links(report)
     run_unit_tests(report)
     if not args.quick:

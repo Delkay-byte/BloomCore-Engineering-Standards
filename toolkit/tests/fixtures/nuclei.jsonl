@@ -1,0 +1,2 @@
+{"template-id":"synthetic-misconfig","info":{"name":"Synthetic fixture: exposed debug endpoint","severity":"high","description":"Fixture only.","classification":{"cwe-id":["CWE-200"]},"reference":["https://owasp.org/Top10/"]},"host":"http://127.0.0.1:8080","matched-at":"http://127.0.0.1:8080/api/debug","matcher-name":"status-200"}
+{"template-id":"synthetic-tech-detect","info":{"name":"Synthetic fixture: framework fingerprint","severity":"info","description":"Fixture only."},"host":"http://127.0.0.1:8080","matched-at":"http://127.0.0.1:8080/","matcher-name":"word"}
