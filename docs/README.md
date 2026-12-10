@@ -9,6 +9,8 @@ Start here. Each document answers one question.
 | Get running in ten minutes | `docs/QUICK_START.md` |
 | Install agents, skills and the CLI | `docs/INSTALL_AND_ADOPTION.md` |
 | Know what an agent or skill is for | `docs/AGENT_AND_SKILL_GUIDE.md` |
+| Understand the scalability/resilience principle | `standard/BLOOMCORE_SECURE_ENGINEERING_AND_QUALITY_STANDARD.md` §16 |
+| Meet the frontend UI/UX requirements | `standards/FRONTEND_UI_UX_STANDARD.md` |
 | Run a full assessment | `toolkit/docs/WORKFLOW_GUIDE.md` |
 | Understand the safety rules | `toolkit/docs/SAFETY_AND_AUTHORISATION.md` |
 | Format a finding | `toolkit/docs/FINDING_AND_EVIDENCE_STANDARD.md` |
@@ -23,11 +25,11 @@ Start here. Each document answers one question.
 README.md                     What this repository is and how it is governed
 changelog/CHANGELOG.md        Dated, reviewed change history
 
-standard/                     BC-SEC-STD-001 v1.0 — the engineering baseline
+standard/                     BC-SEC-STD-001 v1.1 — the engineering baseline
 opencode/                     Existing global AGENTS.md and adoption guide
                               plus the original bloomcore-secure-engineering skill
 agents/                       7 OpenCode agents
-skills/                       16 OpenCode skills (adds 15 to the original one)
+skills/                       17 OpenCode skills (16 security + creative-frontend-craft)
 toolkit/
 ├── bloomcore_sec/            Python package, standard library only
 ├── tests/                    Unit tests + synthetic fixtures
@@ -35,7 +37,8 @@ toolkit/
 └── validate.py               Repository self-validation
 configs/                      ZAP, nuclei, semgrep, trivy, gitleaks, project profile
 rules/                        BloomCore Semgrep and Nuclei rules
-standards/                    Testing procedures and ASVS/WSTG mappings
+standards/                    Testing procedures, ASVS/WSTG mappings and the
+                              frontend UI/UX standard
 templates/                    Existing product templates + security-assessment/
 tools/                        Evaluated-tools register
 profiles/                     Per-application security profiles

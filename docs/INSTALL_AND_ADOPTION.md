@@ -2,15 +2,26 @@
 
 Three levels of adoption, depending on what you need.
 
+## The two adoption targets
+
+| Target | What it gives you | Where |
+|---|---|---|
+| Security assurance toolkit | agents, skills, CLI, assessment procedures | this repository |
+| Company engineering + frontend standard | the normative documents every product pins | `standard/`, `standards/` |
+
+Most products adopt both. The standard is what a product is reviewed against; the
+toolkit is one way to gather evidence. Neither replaces CI gates or human review.
+
 ## Level 1 — Use the standards only (no tools)
 
 Copy the relevant documents into a product's restricted documentation:
 
 - `standards/*_TESTING.md` — the procedures.
+- `standards/FRONTEND_UI_UX_STANDARD.md` — the frontend requirements.
 - `templates/security-assessment/*` — the records.
 
 Nothing here executes. This is the lowest-friction adoption and still improves
-consistency.
+consistency. Record the adopted standard version in the product's root `AGENTS.md`.
 
 ## Level 2 — Install the agents and skills in OpenCode
 
@@ -39,6 +50,25 @@ opencode  # then ask: "list available skills" / open the agent picker
 Skill IDs come from the directory name (`skills/bloomcore-zap-testing/SKILL.md`
 → `bloomcore-zap-testing`). Agent IDs come from the filename (`agents/security-auditor.md`
 → `security-auditor`).
+
+### Installing the frontend skill for other agents
+
+`creative-frontend-craft` uses the portable Agent Skills layout
+(`<skill-id>/SKILL.md`), so it installs into any agent that scans a skills
+directory. Verify the agent's current documented path before copying; do not assume
+they share one directory. Common user-level locations:
+
+| Agent | User-level skills directory |
+|---|---|
+| OpenCode | `~/.config/opencode/skills/` |
+| Claude Code | `~/.claude/skills/` |
+| Cursor | `~/.cursor/skills/` |
+| ZCode | `~/.agents/skills/` (see the agent's own configuration guide) |
+
+Copy the directory, then confirm the agent lists the skill. Keep one canonical copy
+and symlink where the platform allows it; on Windows without Developer Mode, use
+verified copies and re-run the copy after a standards update. Calculate SHA-256
+hashes to prove the copies are identical.
 
 ### Per-product (recommended for teams)
 

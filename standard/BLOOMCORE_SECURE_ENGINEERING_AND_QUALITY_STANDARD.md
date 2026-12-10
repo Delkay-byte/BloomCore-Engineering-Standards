@@ -1,11 +1,18 @@
 # BloomCore Secure Engineering & Real-World Quality Standard
 
 **Document ID:** BC-SEC-STD-001  
-**Version:** 1.0 (initial baseline)  
+**Version:** 1.1 (additive: scalability/concurrency/resilience principle and frontend UI/UX standard)  
 **Owner:** BloomCore Technologies  
 **Applies to:** Every BloomCore-owned or commissioned application, API, website, desktop/mobile app, integration, internal tool and production service  
 **Status:** Baseline policy; project-specific controls must be recorded in each product's security profile  
 **Review cadence:** At least every six months, and after a significant incident, platform change or material change to an adopted standard
+
+**Version history**
+
+| Version | Date | Change |
+|---|---|---|
+| 1.0 | 2026-11-25 | Initial baseline. |
+| 1.1 | 2026-12-10 | Additive. Adds the non-negotiable scalability, concurrency, abuse-resistance and resilience principle (§16) with normative requirements and a mandatory architecture review record; references the new mandatory frontend UI/UX standard (§17, `standards/FRONTEND_UI_UX_STANDARD.md`); extends the definition of done (§18). No v1.0 requirement removed, weakened or reinterpreted. |
 
 ---
 
@@ -25,6 +32,7 @@ This standard is the minimum engineering baseline for new products and substanti
 6. High-risk changes require evidence, review and explicit release approval.
 7. Operational safeguards—monitoring, backups, incident response and recovery—are part of the product, not optional afterthoughts.
 8. Prefer security controls that fit the existing architecture and budget. Do not buy or add tools without a documented need.
+9. Aim to build an application that can scale horizontally, preserve data correctness under concurrency, resist automated abuse, recover from failures and remain responsive when external services are unavailable. (§16 makes this normative.)
 
 ## 2. Standards and reference baseline
 
@@ -390,7 +398,270 @@ An exception must state the requirement, reason, affected system, risk, compensa
 
 Review this standard at least twice a year. Re-check official standards, provider features and tool maturity before changing the baseline. Pin adopted versions in product profiles and record when they were last reviewed.
 
-## 16. Definition of done for every material feature
+## 16. Scalability, concurrency, abuse resistance and resilience
+
+### 16.0 The principle
+
+> Aim to build an application that can scale horizontally, preserve data correctness under concurrency, resist automated abuse, recover from failures and remain responsive when external services are unavailable.
+
+This is a non-negotiable BloomCore product principle. It applies to every current
+and future BloomCore-owned or commissioned product, including small products,
+internal tools, single-tenant deployments and prototypes that are expected to
+reach real users.
+
+It is an **engineering acceptance criterion**, not an aspiration. The purpose is
+not to force heavy infrastructure onto a two-person salon tool; it is to prevent
+architectural decisions that make growth, concurrency, abuse or provider failure
+someone else's emergency later. A product must be reviewed against this section
+before it accepts real business data, and again whenever its architecture changes.
+
+**Proportionality is part of the requirement.** Architecture must match the
+product's actual scale, risk and budget. Applying all five concerns deliberately,
+with recorded reasoning and known limitations, is compliance. Applying none of
+them because the product is "small" is not.
+
+Review this section as five linked properties:
+
+| Property | The question it forces |
+|---|---|
+| Horizontal scalability | Can capacity be added without redesigning the system? |
+| Concurrency correctness | Can two simultaneous requests corrupt a business rule? |
+| Automated-abuse resistance | Can a script exhaust, enumerate or defraud the system? |
+| Failure recovery | What happens when a dependency stops answering? |
+| Degraded-mode responsiveness | Does a slow provider freeze the user's journey? |
+
+### 16.1 Horizontal scalability
+
+- Design so additional application capacity can be introduced **without a
+  complete architectural redesign**. The realistic target is "add an instance,
+  not a rewrite".
+- Evaluate whether application instances can be **stateless**, and where shared
+  state genuinely belongs (database, managed cache, object storage, queue).
+- **Avoid unnecessary dependence on process-local memory or local filesystem
+  state** for anything that must survive a restart, a deploy, a crash or a second
+  instance: sessions, uploads, generated files, rate-limit counters, job queues,
+  scheduled locks and cached business facts. A single-instance process-local cache
+  is acceptable only when losing it is provably harmless.
+- Long-running or expensive work belongs in a **background worker**, not in a
+  request that a user is waiting on.
+- Evaluate, and record the decision for: load balancing, CDN and static-asset
+  caching, application-level caching, database connection pooling and per-instance
+  pool ceilings, queues for asynchronous work, and multiple application instances.
+  "Not now, because X, revisit when Y" is a valid recorded decision.
+- **Identify bottlenecks before production launch** and name them: unindexed
+  queries, N+1 access patterns, unbounded list endpoints, synchronous calls to
+  slow providers in a request path, single-writer assumptions, missing pagination,
+  large in-memory exports, per-request full-table scans, chatty per-item API calls.
+- Serve the same workload from N instances without correctness or identity
+  problems: no instance-affine sessions, no in-memory dedupe that duplicates work
+  across instances, no cron that runs N times because N instances exist.
+- Record the current deployment shape honestly in the product's security profile.
+  A single server is a legitimate starting point; an unrecorded single server that
+  the team believes is clustered is not.
+
+**Do not mandate microservices, Redis, Kubernetes, queues or multiple servers for
+every project.** Those are options with a real operational cost. The requirement
+is that the *decision* is deliberate, written down and reversible, and that the
+application does not hard-code an assumption that will block growth.
+
+### 16.2 Data correctness under concurrency
+
+- Critical business rules must remain correct when **multiple users act at the
+  same time**, when a client retries, and when two workers process overlapping
+  work.
+- Use the right mechanism for each invariant, and know which one you used:
+  database transactions with an appropriate isolation level, unique constraints
+  and foreign keys, conditional/atomic updates (`UPDATE ... WHERE status = ...`
+  and check the affected-row count), optimistic concurrency versions, pessimistic
+  row locks, advisory/serialised locks for cross-row rules, and idempotency keys
+  for non-repeatable operations.
+- Prevent the classic integrity failures by name, on the server:
+  double booking of the same slot or staff member, duplicate payments, duplicate
+  credits or loyalty awards, double refunds, double-issued receipts or invoices,
+  duplicated onboarding, duplicate webhook effects, and double-decremented
+  inventory, capacity or message allowances.
+- **Check-then-act patterns are not safe by default.** Reading "is this slot
+  free?" and then inserting is a race unless a constraint or transaction closes
+  the window. Prefer "insert, and let the constraint refuse" where possible.
+- Money, entitlement and quota arithmetic must be **atomic and monotonic where the
+  business rule says so**, and must be reconciled by an auditable path.
+- **Caching must never become the authoritative source** of financial or
+  business-critical truth. Treat caches as disposable copies; on any doubt, read
+  the source of truth.
+- **Test race conditions**, not merely sequential flows: fire simultaneous
+  requests at critical endpoints in an isolated environment and assert the
+  invariant held and that exactly one effect occurred. A single-threaded happy
+  path does not prove concurrency safety.
+- Where a rule cannot be made atomic (for example a cross-provider settlement),
+  define the reconciliation job, its cadence, its alert and its manual fallback.
+
+### 16.3 Automated abuse resistance
+
+- **Threat-model the automated adversary explicitly**: credential stuffing,
+  brute-force and OTP guessing, account-creation and referral abuse, enumeration
+  and scraping, API and resource exhaustion, expensive-operation abuse (exports,
+  report generation, PDF/image work, geocoding, SMS/email sending, paid third-party
+  calls, AI inference), coupon/voucher and promo abuse, and business-logic abuse
+  such as holding all inventory, mass-cancelling, or gaming refunds and deposits.
+- Apply **layered protections** at the appropriate edge, application and data
+  layers, and state which layer provides what. No single layer is sufficient.
+- Use **endpoint-aware rate limiting and request limits**: per IP, per account,
+  per tenant and per operation where meaningful; stricter budgets for
+  authentication, OTP, recovery, signup, search, export, upload and any endpoint
+  that costs money or CPU.
+- Add **bot detection or challenges** where proportionate, with a tested path for
+  legitimate clients (mobile apps, integrations, accessibility tools, shared
+  networks) so protection does not lock out real users.
+- **Protect expensive operations and external-provider spend**: per-tenant
+  quotas, hard ceilings, queueing, debouncing, caching of expensive results,
+  synthetic-input validation before a paid call, and alerts when spend or volume
+  deviates.
+- **Never assume a WAF alone protects an application.** A WAF is one layer; the
+  application must still validate, authorise, bound and rate-limit its own work.
+- **Design controls that do not unfairly block legitimate users** who share mobile
+  carrier NAT addresses, devices, browsers or public Wi-Fi. Prefer account- and
+  tenant-scoped signals over IP-only blocking, and provide an appeal/unblock path.
+- Bound the damage an abusive tenant can do to other tenants: per-tenant
+  concurrency and quota limits, not only global ones.
+- Record detected abuse signals in logs and metrics without logging credentials or
+  unnecessary personal data.
+
+### 16.4 Failure recovery and resilience
+
+- Apply, where appropriate and with recorded reasoning: **timeouts on every
+  outbound call**, retries with **bounded exponential backoff and jitter**, an
+  overall request budget, **idempotency** so a retry cannot duplicate an effect,
+  **backpressure** so an overloaded component sheds load instead of collapsing,
+  **circuit breakers** so a failing dependency is not hammered, bulkheads so one
+  slow dependency cannot consume every worker, and **graceful degradation** so the
+  product keeps its core job.
+- **Define, per dependency, what the application does when it fails.** At minimum:
+  primary database, cache, queue/broker, hosting provider or region, payment
+  provider, SMS provider, email provider, object storage, and identity provider.
+  Write the behaviour down: which features stop, which continue, what the user
+  sees, what is queued, what is lost, and who is alerted.
+- **Do not lose authoritative bookings, payments or business records because an
+  external notification service is unavailable.** Persist the authoritative fact
+  first, in a local transaction, then deliver the notification through an
+  outbox/queue with retries. A failed SMS or email is a delivery problem, not a
+  reason to roll back a paid booking.
+- Distinguish and document: **authoritative state** (must never be lost),
+  **derived state** (rebuildable), **notification state** (retried, may be
+  delayed) and **ephemeral state** (safe to drop).
+- Provide **backup, restoration, disaster-recovery and incident-response
+  procedures** with named owners, RTO/RPO agreed with the product owner, and
+  retention that matches legal and business obligations.
+- **Test recovery rather than merely asserting that backups exist.** Perform and
+  record a restore drill; verify restored data integrity and that the application
+  can actually start against the restored data.
+- Define what happens to in-flight work on deploy, crash or restart: queued jobs
+  must resume or fail visibly, and must not duplicate irreversible effects.
+- Webhooks and callbacks must be verified, replay-safe, out-of-order tolerant and
+  idempotent; a duplicate or late webhook must not double-credit or double-refund.
+
+### 16.5 Responsiveness under degraded conditions
+
+- **Slow external services must not unnecessarily block customer-facing
+  workflows.** Keep the user's critical path local and fast; push notification,
+  enrichment, reporting, media processing and third-party sync to background work.
+- Move suitable non-essential work into **reliable background jobs** with
+  visibility: queue depth, retries, dead-letter handling and an operator view.
+- Keep **critical user journeys responsive**: booking, paying, checking a
+  balance, confirming a status. If a provider is slow, the user still gets an
+  answer.
+- **Show meaningful loading, progress, error and recovery states.** Loading
+  states must reflect the content being fetched (skeletons for structured
+  content, not only indefinite spinners), progress for long operations, and an
+  error state that states what happened and what the user can do next.
+- **Prevent duplicate submissions and unsafe retries**: disable or guard the
+  submit, use idempotency keys, distinguish "unknown outcome" from "failed", and
+  never tell the user an irreversible action failed when its outcome is merely
+  unconfirmed. Verify before inviting a retry of a payment.
+- **Monitor** queues, workers, database connections and pool saturation, request
+  latency percentiles, error and timeout rates, provider error/latency, rate-limit
+  rejections and resource saturation. Alert on the ones that precede user harm.
+
+### 16.6 Evidence and capacity testing
+
+- Require **realistic performance and concurrency tests proportionate to the
+  product**. Small products need smaller, cheaper evidence — not none.
+- Use **measured evidence, not invented capacity claims**. "Should handle
+  thousands" is not evidence; a dated run with a documented workload is.
+- Report **p50, p95 and p99 latency**, throughput, error rate, timeouts, and
+  relevant resource utilisation (CPU, memory, database connections/pool
+  saturation, queue depth, provider latency) where applicable.
+- **Identify the tested environment, dataset size, traffic mixture and
+  limitations**: single machine, local database, mocked providers, synthetic data,
+  short duration, no cold-start, no network latency.
+- **Do not claim that a local test proves production capacity.** State the
+  extrapolation gap and what remains unverified.
+- **Define and document residual risks**: untested failure modes, unverified
+  provider limits, single points of failure, missing autoscaling, unknown
+  database behaviour at volume, and the conditions under which the product would
+  need to change architecture.
+- Keep the test script, its commit, the environment and the raw results with the
+  product; a capacity claim without retainable evidence is not repeatable.
+
+### 16.7 Architecture honesty
+
+- Agents and engineers must **not assume a product uses infrastructure that has
+  not actually been implemented**. Do not describe a queue, cache, replica,
+  cluster, CDN or WAF that is not in the repository, the infrastructure code and
+  the deployed environment.
+- **Distinguish, in every report and design document: proposed architecture,
+  implemented code and deployed infrastructure.** These are three different
+  claims with three different evidence standards.
+- Label each claim with its evidence: verified in code, verified in configuration,
+  verified in the live environment, approved product rule, assumption, unknown or
+  blocked. When a control exists only as a proposal, say so.
+
+### 16.8 Minimum review record
+
+Each product records in `docs/security/SECURITY_PROFILE.md`, or an equivalent
+restricted document, a short table that answers:
+
+| Dimension | Record |
+|---|---|
+| Deployment shape | Instances, stateless or not, what holds shared state |
+| Primary bottleneck | Known bottleneck and mitigation status |
+| Critical invariants | Rule, mechanism enforcing it, concurrency test reference |
+| Abuse controls | Layer, endpoint group, limit, monitoring |
+| Dependency failure matrix | Dependency, failure behaviour, user impact, alert |
+| Recovery | RTO/RPO, restore drill date and result |
+| Capacity evidence | Test date, environment, workload, results, limitations |
+
+A product that cannot fill this table has not finished its architecture review.
+An exception is recorded under §15 with owner, reason, expiry and reassessment
+trigger.
+
+## 17. Frontend UI/UX quality
+
+Visual quality and user experience are engineering acceptance criteria, not
+decorative extras. BloomCore builds products that businesses and ordinary
+customers must be able to use confidently on a phone, in a hurry, on a poor
+connection.
+
+The full normative requirements — design-system discipline, anti-generic-layout
+rules, usability, mobile-first quality, accessibility, motion, mandatory
+multi-viewport QA and the acceptance gate — are in:
+
+`standards/FRONTEND_UI_UX_STANDARD.md`
+
+That document is part of this standard. It is mandatory for every product with a
+user interface. Frontend work must load the `creative-frontend-craft` skill
+(`skills/creative-frontend-craft/`) and must use the `ui-ux-pro-max` skill where
+that skill is installed and relevant.
+
+Two rules from it bear repeating at this level because they are routinely skipped:
+
+1. **A successful build is not frontend acceptance.** Every substantial frontend
+   phase ends with desktop, tablet and mobile browser QA, functional interaction
+   testing, accessibility checks, visual inspection for clipping/overlap/broken
+   layout, and correction of the defects found.
+2. **Every visible control must work.** No placeholder buttons, dead links,
+   decorative-only widgets or controls that look interactive and do nothing.
+
+## 18. Definition of done for every material feature
 
 A feature is done only when:
 
@@ -401,8 +672,11 @@ A feature is done only when:
 - Integration/API tests cover persistence and boundaries.
 - E2E/scenario tests cover the user journey and important negative paths.
 - Security tests cover relevant abuse cases.
-- Concurrency/idempotency are addressed where relevant.
-- Observability and audit events exist for sensitive actions.
+- Concurrency/idempotency are addressed where relevant, including a race test on the critical invariant.
+- The §16.8 architecture review record is updated when the feature changes deployment shape, dependencies, invariants or abuse exposure.
+- External-dependency failure behaviour is defined for any newly introduced dependency.
+- Observability and audit events exist for sensitive actions, including queue/worker visibility for new background work.
+- User-facing work passes the frontend QA gate in `standards/FRONTEND_UI_UX_STANDARD.md`, with multi-viewport screenshots or a recorded interactive pass.
 - Documentation is updated.
 - CI passes and an authorised reviewer approves release.
 

@@ -4,10 +4,20 @@ Canonical private source of truth for BloomCore's secure engineering, testing,
 quality and AI-agent rules — and the **security testing and assurance toolkit**
 that puts them into practice.
 
-- Standard version: **v1.0** (`BC-SEC-STD-001`) —
+- Standard version: **v1.1** (`BC-SEC-STD-001`) —
   `standard/BLOOMCORE_SECURE_ENGINEERING_AND_QUALITY_STANDARD.md`
 - Toolkit version: **v1.1.2** — this repository
-- Status: existing standard unchanged; toolkit added alongside it
+- Status: v1.1 is an additive release. It adds the scalability, concurrency,
+  abuse-resistance and resilience principle (§16) and makes the frontend UI/UX
+  standard (§17, `standards/FRONTEND_UI_UX_STANDARD.md`) mandatory. No v1.0
+  requirement was removed, weakened or reinterpreted.
+
+## The company principle
+
+> Aim to build an application that can scale horizontally, preserve data correctness under concurrency, resist automated abuse, recover from failures and remain responsive when external services are unavailable.
+
+Normative text: standard §16. Every product records its answers in the §16.8
+architecture review table.
 
 ## What this repository governs
 
@@ -16,6 +26,14 @@ that puts them into practice.
 - The engineering acceptance criteria: backend authority, least privilege, tenant
   isolation, business invariants, privacy, realistic tests, observability,
   recovery and explicit release approval.
+- **The scalability, concurrency, automated-abuse resistance and resilience
+  principle** (standard §16): horizontal growth without redesign, correct data
+  under concurrent access, layered resistance to automated abuse, recovery from
+  dependency failure, and responsiveness when external services are unavailable.
+- **The frontend UI/UX quality standard** (`standards/FRONTEND_UI_UX_STANDARD.md`):
+  design-system discipline, prohibition of unconsidered "AI-generated" layouts,
+  plain-language usability, mobile-first quality, accessibility, purposeful motion
+  and a mandatory multi-viewport QA gate.
 - **A reusable security testing and assurance capability**: agents, skills, a
   safety and authorisation framework, tool integrations, testing procedures,
   evidence and reporting standards, and a validation suite.
@@ -48,7 +66,10 @@ repeatable process instead of reconstructing it per project.
 | Safety and authorisation framework | `toolkit/docs/SAFETY_AND_AUTHORISATION.md` |
 | Scope record validation and preflight | `toolkit/bloomcore_sec/` (CLI) |
 | 7 specialist OpenCode agents | `agents/` |
-| 16 modular OpenCode skills | `skills/` |
+| 17 modular OpenCode skills | `skills/` |
+| Scalability, concurrency, abuse-resistance and resilience principle | `standard/…QUALITY_STANDARD.md` §16 |
+| Frontend UI/UX quality standard | `standards/FRONTEND_UI_UX_STANDARD.md` |
+| Creative frontend craft skill | `skills/creative-frontend-craft/` |
 | Tool integrations: Semgrep, Trivy, gitleaks, ZAP, Nuclei, Strix | `configs/`, skills, CLI |
 | ASVS 5.0 and WSTG mappings | `standards/ASVS_5_MAPPING.md`, `standards/WSTG_MAPPING.md` |
 | Specialist testing procedures | `standards/AUTHENTICATION_TESTING.md`, `TENANT_ISOLATION_TESTING.md`, `FINANCIAL_INTEGRITY_TESTING.md`, `DATA_PROTECTION_TESTING.md`, `INFRASTRUCTURE_SECURITY.md`, `API_SECURITY_TESTING.md` |
@@ -160,14 +181,15 @@ is secure.
 ## Repository layout
 
 ```
-standard/        BC-SEC-STD-001 v1.0
+standard/        BC-SEC-STD-001 v1.1
 opencode/        existing global instructions, adoption guide, original skill
 agents/          7 specialist security agents
-skills/          16 modular skills
+skills/          17 modular skills (16 security + creative-frontend-craft)
 toolkit/         Python CLI, safety framework, tests, validator, operating docs
 configs/         ZAP, nuclei, semgrep, trivy, gitleaks, project-profile templates
 rules/           BloomCore Semgrep and Nuclei rules
-standards/       specialist testing procedures, ASVS/WSTG mappings, CI guidance
+standards/       specialist testing procedures, ASVS/WSTG mappings, CI guidance,
+                 frontend UI/UX standard
 templates/       product templates + 20 security-assessment templates
 tools/           evaluated-tools register
 profiles/        per-application security profiles

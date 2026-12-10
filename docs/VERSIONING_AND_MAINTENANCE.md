@@ -2,7 +2,7 @@
 
 ## Two version numbers
 
-1. **Standard version** — `BC-SEC-STD-001` v1.0. Changes only through the review
+1. **Standard version** — `BC-SEC-STD-001` v1.1. Changes only through the review
    process. A product pins the version it follows.
 2. **Toolkit version** — `1.1.2` for the security testing and assurance toolkit
    (this release). Independent of the standard version, because tools change
@@ -10,6 +10,18 @@
 
 A toolkit upgrade does not automatically change the standard. A standard upgrade
 may require toolkit changes.
+
+## Semantic versioning for the standard
+
+| Change | Version bump |
+|---|---|
+| New normative requirement, new mandatory standard document, new required record | minor (`1.0` → `1.1`) |
+| Clarification that does not change what a product must do | patch (`1.1` → `1.1.1`) |
+| Removing, weakening or reinterpreting an existing requirement; changing a safety control | major (`1.1` → `2.0`) |
+
+The standard is the product. A change that makes an existing accepted application
+non-compliant is at least minor, and is never merged without an adoption note for
+products already pinned to the previous version.
 
 ## Semantic versioning for the toolkit
 
@@ -28,6 +40,7 @@ small, because an existing downstream automation may depend on them.
 |---|---|---|
 | Tool versions and status | every 6 months | toolkit maintainer |
 | ASVS / WSTG / NIST references | every 6 months | standards owner |
+| Frontend standard and design-token expectations | every release | standards owner |
 | Safety framework | every release and after any incident | standards owner |
 | Suppression files in products | every 6 months | product owner |
 | Risk acceptances | at expiry | product owner |
@@ -77,3 +90,17 @@ the pre-push security review: preflight authority is now required by the runner
 for network tools, the auditor's git permission was fixed, normalisers handle
 malformed output, evidence paths are confined, and the enforcement claims in the
 docs now match what the code actually does. See `changelog/CHANGELOG.md`.
+
+## Standard v1.1 (2026-12-10)
+
+The toolkit version stays at `1.1.2`; no toolkit functionality changed. Only the
+validator gained documentation gates for the new normative content.
+
+- Added standard §16, the scalability, concurrency, abuse-resistance and resilience
+  principle, with a mandatory §16.8 architecture review record.
+- Added `standards/FRONTEND_UI_UX_STANDARD.md` and §17, making frontend quality,
+  multi-viewport QA and accessibility engineering acceptance criteria.
+- Added `skills/creative-frontend-craft/` (17 skills total).
+- Extended §18 (definition of done) for concurrency tests, dependency-failure
+  behaviour and the frontend QA gate.
+- No v1.0 requirement was removed, weakened or reinterpreted.
