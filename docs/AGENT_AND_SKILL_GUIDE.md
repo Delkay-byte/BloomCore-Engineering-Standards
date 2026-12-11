@@ -63,9 +63,19 @@ specialists never edit each other's output.
 | `bloomcore-infrastructure-security` | database, secrets, TLS, backup |
 | `bloomcore-security-remediation` | fixing and retesting |
 | `bloomcore-security-reporting` | writing the report |
+| `creative-frontend-craft` | any frontend build, redesign, animation, audit or "AI slop" cleanup |
+
+`creative-frontend-craft` is not a security skill. It is the company frontend craft
+skill, paired with the normative `standards/FRONTEND_UI_UX_STANDARD.md`. Load it for
+UI work, and load `ui-ux-pro-max` as well where that skill is installed.
 
 ```
 Load @bloomcore-tenant-isolation-testing and build the isolation matrix for this app.
+```
+
+```
+Load @creative-frontend-craft and standards/FRONTEND_UI_UX_STANDARD.md before
+touching src/app. Audit first, then fix in stages, then run desktop/tablet/mobile QA.
 ```
 
 ## Keeping token use down

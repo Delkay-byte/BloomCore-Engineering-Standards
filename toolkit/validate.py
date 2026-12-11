@@ -60,6 +60,7 @@ EXPECTED_SKILLS = {
     "bloomcore-infrastructure-security",
     "bloomcore-security-remediation",
     "bloomcore-security-reporting",
+    "creative-frontend-craft",
 }
 
 EXPECTED_TEMPLATES = {
@@ -337,6 +338,89 @@ def check_fixtures_tracked(report: Report) -> None:
     )
 
 
+def check_standard_docs(report: Report) -> None:
+    """The normative documents must exist and carry their required content.
+
+    These are documentation gates, not code gates. They exist because the
+    standard is the product: a normative principle that silently disappears from
+    the canonical file during a later edit is a real regression. The required
+    statement is compared verbatim.
+    """
+    principle = (
+        "Aim to build an application that can scale horizontally, preserve data "
+        "correctness under concurrency, resist automated abuse, recover from "
+        "failures and remain responsive when external services are unavailable."
+    )
+
+    canonical = ROOT / "standard" / "BLOOMCORE_SECURE_ENGINEERING_AND_QUALITY_STANDARD.md"
+    report.check("canonical standard exists", canonical.is_file(), str(canonical))
+    if canonical.is_file():
+        text = canonical.read_text(encoding="utf-8")
+        flat = " ".join(text.split())
+        report.check(
+            "scalability principle present verbatim",
+            principle in flat,
+            "the §16.0 non-negotiable statement must appear word for word",
+        )
+        report.check(
+            "standard declares version 1.1",
+            "**Version:** 1.1" in text,
+            "update the version metadata when the standard changes",
+        )
+        for heading in (
+            "## 16. Scalability, concurrency, abuse resistance and resilience",
+            "### 16.1 Horizontal scalability",
+            "### 16.2 Data correctness under concurrency",
+            "### 16.3 Automated abuse resistance",
+            "### 16.4 Failure recovery and resilience",
+            "### 16.5 Responsiveness under degraded conditions",
+            "### 16.6 Evidence and capacity testing",
+            "### 16.7 Architecture honesty",
+            "### 16.8 Minimum review record",
+            "## 17. Frontend UI/UX quality",
+            "## 18. Definition of done for every material feature",
+        ):
+            report.check(
+                f"standard section present: {heading.lstrip('# ')}",
+                heading in text,
+                "a required normative section is missing",
+            )
+
+    frontend = ROOT / "standards" / "FRONTEND_UI_UX_STANDARD.md"
+    report.check("frontend UI/UX standard exists", frontend.is_file(), str(frontend))
+    if frontend.is_file():
+        text = frontend.read_text(encoding="utf-8")
+        for heading in (
+            "## 3. Visual design quality",
+            "## 4. UX and usability",
+            "## 7. Mobile-first quality",
+            "## 8. Motion and interaction",
+            "## 10. Accessibility",
+            "## 12. Mandatory frontend QA gate",
+        ):
+            report.check(
+                f"frontend standard section present: {heading.lstrip('# ')}",
+                heading in text,
+            )
+        report.check(
+            "frontend standard requires mobile+tablet+desktop QA",
+            "Mobile browser QA" in text and "Tablet browser QA" in text and "Desktop browser QA" in text,
+        )
+
+    skill = ROOT / "skills" / "creative-frontend-craft" / "SKILL.md"
+    report.check("creative-frontend-craft skill exists", skill.is_file(), str(skill))
+    if skill.is_file():
+        text = skill.read_text(encoding="utf-8")
+        report.check(
+            "creative skill keeps reduced-motion rule",
+            "prefers-reduced-motion" in text,
+        )
+        report.check(
+            "creative skill keeps tap-target rule",
+            "44px to 48px" in text,
+        )
+
+
 def check_doc_links(report: Report) -> None:
     """Catch backticked repo paths that do not exist.
 
@@ -411,6 +495,7 @@ def main() -> int:
     check_python_package(report)
     check_agents(report)
     check_skills(report)
+    check_standard_docs(report)
     check_templates(report)
     check_configs(report)
     check_scope_fixtures(report)

@@ -3,6 +3,188 @@
 All notable changes to the shared standard are recorded here with date,
 version, author/reviewer and rationale. Do not silently alter requirements.
 
+## Standard v1.1 — 2026-12-10 — scalability/resilience principle and frontend quality standard
+
+**Type:** Minor, purely additive. No v1.0 requirement was removed, weakened or
+reinterpreted. The toolkit version is unchanged at `1.1.2`, because no toolkit
+functionality changed; only documentation gates were added to `toolkit/validate.py`.
+
+**Proposed by:** BloomCore Technologies (owner review required before merge).
+**Base:** `main` at `1424577` (standard v1.0, toolkit v1.1.2).
+**Branch:** `feat/scalability-and-frontend-standard`.
+
+### 1. New non-negotiable engineering principle
+
+Standard §16, "Scalability, concurrency, abuse resistance and resilience", with
+this normative statement at §16.0:
+
+> Aim to build an application that can scale horizontally, preserve data correctness under concurrency, resist automated abuse, recover from failures and remain responsive when external services are unavailable.
+
+Also added as non-negotiable principle 9 in §1 so it is visible alongside the
+existing principles.
+
+Normative subsections, each written to be reviewable rather than aspirational:
+
+| Section | Coverage |
+|---|---|
+| §16.1 Horizontal scalability | stateless instances, shared state, avoiding process-local memory and local filesystem dependence, load balancing/CDN/caching/pooling/queues/multiple instances as recorded decisions, bottleneck identification before launch, N-instance correctness. Explicitly does **not** mandate microservices, Redis, Kubernetes or multiple servers. |
+| §16.2 Data correctness under concurrency | transactions and isolation, constraints, atomic conditional updates, optimistic/pessimistic locking, idempotency; named integrity failures (double booking, duplicate payment, duplicate credit, double refund); check-then-act race warning; caching never authoritative for financial truth; mandatory race testing. |
+| §16.3 Automated abuse resistance | threat-modelling credential stuffing, OTP guessing, signup/referral abuse, enumeration, resource exhaustion, expensive-operation abuse and business-logic abuse; layered edge/application/data controls; endpoint-aware limits; bot detection with a legitimate-user path; provider-spend protection; WAF is not sufficient alone; mobile-carrier-NAT fairness; per-tenant blast-radius limits. |
+| §16.4 Failure recovery and resilience | timeouts, bounded backoff with jitter, request budgets, idempotency, backpressure, circuit breakers, bulkheads, graceful degradation; per-dependency failure behaviour; authoritative-vs-derived-vs-notification state; never lose a booking because SMS/email failed (outbox pattern); backup/restore/DR/incident procedures; tested recovery, not asserted backups; replay-safe webhooks. |
+| §16.5 Responsiveness under degraded conditions | external slowness must not block customer journeys; reliable background jobs with visibility; skeletons and progress states; duplicate-submission prevention and safe retries; verify before retrying a payment; monitoring of queues, workers, pools, latency and saturation. |
+| §16.6 Evidence and capacity testing | proportionate measured evidence, p50/p95/p99, throughput, error rate, resource utilisation, tested environment and limitations stated, no local-test-proves-production claims, residual risk register. |
+| §16.7 Architecture honesty | do not assume unimplemented infrastructure; distinguish proposed architecture, implemented code and deployed infrastructure; evidence labels. |
+| §16.8 Minimum review record | a mandatory per-product table: deployment shape, primary bottleneck, critical invariants and enforcing mechanism, abuse controls, dependency-failure matrix, recovery objectives and restore-drill result, capacity evidence. |
+
+**Why it is phrased with enduring obligations rather than a dated toolchain:** the
+requirements describe properties a product must hold (correct under concurrency,
+recoverable, bounded under abuse), not named products. A future stack change does
+not invalidate the requirement.
+
+### 2. New frontend UI/UX quality standard
+
+- New normative document `standards/FRONTEND_UI_UX_STANDARD.md`
+  (`BC-SEC-STD-FE-001`), incorporated into the standard by the new §17.
+- New `templates/DESIGN_SYSTEM_ADOPTION.md`: the checklist a product completes to
+  show the frontend standard was applied — tokens, component states, interaction
+  requirements, and a responsive/accessibility matrix at 360 / 768 / 1280-1440 px.
+  It is evidence, not decoration: a green build is not evidence for any row.
+- Requires a design system before implementation: colour tokens including tinted
+  and strong semantic variants, typography (display + body, tabular numerals for
+  money), a spacing scale, named radii, named elevation levels, and a component
+  inventory.
+- Prohibits unconsidered "AI-generated" defaults with a named table: hero +
+  exactly three cards, uniform card grids, cards inside cards, generic purple/cyan
+  glows, arbitrary icons, repetitive feature sections, placeholder marketing copy,
+  unmotivated motion, inconsistent radii/shadows, dashed "coming soon" panels, and
+  a different visual language per page.
+- Permits but does not mandate bento-grid and Claymorphism composition, with a rule
+  that they must not be applied to dense tables or forms where they hurt legibility.
+- Requires preserving established product identity during redesign.
+- UX: plain language, visible outcome per action, working controls, **stable form
+  focus while typing**, no validation-induced layout shift on the active field,
+  actionable errors, consistent feedback, preserved state, duplicate-submit
+  prevention, explicit empty/loading/success/error/offline states, skeletons for
+  structured data instead of indefinite spinners.
+- Mobile-first: 44–48 px tap targets, 16 px minimum input text, safe-area insets,
+  fixed navigation must not cover content or CTAs, bottom navigation where it
+  genuinely helps, a mobile representation for dense data, no unhandled horizontal
+  page scroll.
+- Accessibility: WCAG 2.2 AA target, contrast ratios, keyboard operability, visible
+  focus, programmatic labels, no colour-only state, real semantics, live regions,
+  reduced motion, 200% zoom, automated **plus** manual evidence.
+- Motion: GPU-composited properties, restrained durations, focal-moment drama,
+  mandatory `prefers-reduced-motion` fallback.
+- Performance as UX: CLS control, no megabytes of JS for static content, bounded
+  list rendering.
+- §12 is the mandatory QA gate: desktop, tablet and mobile browser QA, functional
+  interaction testing, accessibility checks, visual inspection and **correction of
+  defects before the next phase**. A successful build is explicitly not acceptance.
+- §13 requires honest frontend reporting: verified vs changed vs found-not-fixed vs
+  not-accessible.
+
+### 3. New skill
+
+- Added `skills/creative-frontend-craft/SKILL.md`, supplied verbatim by the owner
+  (frontmatter and structure preserved, not abridged).
+- Skill inventory is now **17** (16 security skills + 1 frontend craft skill).
+  Every hardcoded count in `README.md` and `docs/README.md` was updated from the
+  validated inventory rather than edited by hand.
+- Registered in `README.md` (capability table and layout), `docs/README.md`
+  (map and routing table), `docs/AGENT_AND_SKILL_GUIDE.md` (skill table and an
+  invocation example), `docs/INSTALL_AND_ADOPTION.md` (multi-agent install
+  guidance), `opencode/AGENTS.md`, `templates/AGENTS.md`, and
+  `toolkit/validate.py` (`EXPECTED_SKILLS`).
+- No OpenCode-specific duplicate was created under `opencode/skills/`. The portable
+  `SKILL.md` layout in `skills/` is the single canonical definition, so there is no
+  second definition to drift.
+
+### 4. Global instructions and adoption updates
+
+- `opencode/AGENTS.md`: adopted version raised to v1.1, toolkit pinned at v1.1.2;
+  added the principle, the frontend rules, the multi-viewport QA gate, the
+  architecture-honesty rules, and the requirement to load `creative-frontend-craft`
+  and `ui-ux-pro-max` for frontend work. Kept concise — the detailed procedure stays
+  in the on-demand skill and standard document.
+- `templates/AGENTS.md`: adopted version raised to v1.1; added the principle and
+  the §16.8 record requirement; added a frontend section; added concurrency testing
+  to required verification; added explicit guidance to label an unreleased standard
+  as **provisional** rather than claiming adoption of a released version.
+- `docs/INSTALL_AND_ADOPTION.md`: added the two-target adoption model, per-agent
+  user-level skill paths with a warning not to assume they are shared, symlink
+  versus verified-copy guidance, and the SHA-256 verification requirement.
+- `docs/VERSIONING_AND_MAINTENANCE.md`: added **semantic versioning for the
+  standard** (this was previously undefined — only the toolkit had rules), recorded
+  v1.1, and added the frontend standard to the review cadence.
+
+### 5. Validation
+
+`toolkit/validate.py` gained `check_standard_docs`, which asserts:
+
+- the §16.0 statement is present **verbatim** (whitespace-normalised comparison),
+- the standard declares `**Version:** 1.1`,
+- every required §16.1–§16.8, §17 and §18 heading exists,
+- `standards/FRONTEND_UI_UX_STANDARD.md` exists with its §3/§4/§7/§8/§10/§12
+  sections and the desktop/tablet/mobile QA requirement,
+- `skills/creative-frontend-craft/SKILL.md` exists and still contains the
+  `prefers-reduced-motion` and `44px to 48px` rules that make the skill safe.
+
+These are documentation gates. Their purpose is to stop the normative content
+silently disappearing in a later edit, which is a real regression for a repository
+whose product is the standard itself.
+
+**Results:** see the "Validation evidence" section below.
+
+### 6. Files changed
+
+```
+standard/BLOOMCORE_SECURE_ENGINEERING_AND_QUALITY_STANDARD.md   §1 principle 9, header/version history, §16 new, §17 new, §18 renumbered+extended
+standards/FRONTEND_UI_UX_STANDARD.md                            NEW
+templates/DESIGN_SYSTEM_ADOPTION.md                              NEW (checklist for the frontend standard)
+skills/creative-frontend-craft/SKILL.md                         NEW
+toolkit/validate.py                                             EXPECTED_SKILLS +17, check_standard_docs, main() wiring
+README.md                                                       version metadata, principle, capability table, layout, skill count
+docs/README.md                                                  routing rows, map, skill count
+docs/AGENT_AND_SKILL_GUIDE.md                                   skill table + invocation example
+docs/INSTALL_AND_ADOPTION.md                                    adoption targets, per-agent paths, verification
+docs/VERSIONING_AND_MAINTENANCE.md                              standard semver, cadence, this release
+opencode/AGENTS.md                                              v1.1 global rules
+templates/AGENTS.md                                             v1.1 product template
+changelog/CHANGELOG.md                                          this entry
+```
+
+### 7. Reason
+
+Two gaps were found in v1.0 by applying it to a real product:
+
+1. The standard covered security, testing and operations, but never stated that a
+   product must survive concurrency, growth, automated abuse and provider failure.
+   Those requirements existed only implicitly, scattered across §6.1, §7, §10.4 and
+   §12, so architecture decisions were inconsistent between products and capacity
+   claims were unverifiable. §16 makes them explicit, reviewable and recorded.
+2. The standard treated "realistic tests" as the quality bar but said nothing about
+   interface quality beyond "success, empty, loading, error, retry and offline
+   states" in the v1.0 definition of done (now §18). Products therefore passed
+   technical review while shipping interfaces that were generic, unusable on a
+   phone, or visibly unfinished. `standards/FRONTEND_UI_UX_STANDARD.md` makes visual
+   quality, usability, mobile behaviour, accessibility and multi-viewport QA
+   acceptance criteria.
+
+### 8. Compatibility and adoption
+
+- Additive: a product compliant with v1.0 is not made non-compliant by v1.1, but it
+  now has additional §16.8 record and frontend obligations to schedule.
+- Products pin the version they adopt. Upgrading to v1.1 is a deliberate, reviewed
+  change and must not be made silently during a release.
+- The standard version may not be published as adopted until this change is merged.
+  Until then, downstream products must label v1.1 as **provisional**, naming the
+  branch or commit.
+
+### 9. Validation evidence
+
+Recorded after the final commit on the branch. See "Validation evidence — standard
+v1.1" at the end of this entry.
+
 ## v1.1.2 — 2026-12-02 — commit the test fixtures
 
 **Type:** Corrective patch found during post-merge verification.
