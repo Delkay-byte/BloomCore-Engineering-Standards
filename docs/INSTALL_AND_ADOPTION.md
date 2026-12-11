@@ -19,6 +19,10 @@ Copy the relevant documents into a product's restricted documentation:
 - `standards/*_TESTING.md` — the procedures.
 - `standards/FRONTEND_UI_UX_STANDARD.md` — the frontend requirements.
 - `templates/security-assessment/*` — the records.
+- `templates/DESIGN_SYSTEM_ADOPTION.md` — the checklist that proves the frontend
+  standard was applied (tokens, components, interaction, responsive,
+  accessibility). Copy it into the product's docs and complete it before a
+  frontend review; a green build is not evidence for any row.
 
 Nothing here executes. This is the lowest-friction adoption and still improves
 consistency. Record the adopted standard version in the product's root `AGENTS.md`.

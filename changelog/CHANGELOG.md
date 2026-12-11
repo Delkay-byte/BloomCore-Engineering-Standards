@@ -45,6 +45,10 @@ not invalidate the requirement.
 
 - New normative document `standards/FRONTEND_UI_UX_STANDARD.md`
   (`BC-SEC-STD-FE-001`), incorporated into the standard by the new §17.
+- New `templates/DESIGN_SYSTEM_ADOPTION.md`: the checklist a product completes to
+  show the frontend standard was applied — tokens, component states, interaction
+  requirements, and a responsive/accessibility matrix at 360 / 768 / 1280-1440 px.
+  It is evidence, not decoration: a green build is not evidence for any row.
 - Requires a design system before implementation: colour tokens including tinted
   and strong semantic variants, typography (display + body, tabular numerals for
   money), a spacing scale, named radii, named elevation levels, and a component
@@ -136,6 +140,7 @@ whose product is the standard itself.
 ```
 standard/BLOOMCORE_SECURE_ENGINEERING_AND_QUALITY_STANDARD.md   §1 principle 9, header/version history, §16 new, §17 new, §18 renumbered+extended
 standards/FRONTEND_UI_UX_STANDARD.md                            NEW
+templates/DESIGN_SYSTEM_ADOPTION.md                              NEW (checklist for the frontend standard)
 skills/creative-frontend-craft/SKILL.md                         NEW
 toolkit/validate.py                                             EXPECTED_SKILLS +17, check_standard_docs, main() wiring
 README.md                                                       version metadata, principle, capability table, layout, skill count

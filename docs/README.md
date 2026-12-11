@@ -39,7 +39,8 @@ configs/                      ZAP, nuclei, semgrep, trivy, gitleaks, project pro
 rules/                        BloomCore Semgrep and Nuclei rules
 standards/                    Testing procedures, ASVS/WSTG mappings and the
                               frontend UI/UX standard
-templates/                    Existing product templates + security-assessment/
+templates/                    Existing product templates, security-assessment/
+                              and DESIGN_SYSTEM_ADOPTION.md
 tools/                        Evaluated-tools register
 profiles/                     Per-application security profiles
 evidence/                     Evidence conventions (contents excluded from git)
