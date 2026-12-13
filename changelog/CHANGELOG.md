@@ -3,6 +3,18 @@
 All notable changes to the shared standard are recorded here with date,
 version, author/reviewer and rationale. Do not silently alter requirements.
 
+## v1.2.1 — 2026-12-13 — gitleaks checksum pinned by default
+
+**Type:** Correction to the v1.2.0 template. No requirement changed.
+
+The CI template made the checksum optional (`vars.GITLEAKS_SHA256`), so a
+project that never set the variable got version pinning only. It now fixes the
+SHA-256 in the workflow together with the version and fails closed on mismatch.
+The pinned gitleaks `8.30.1` linux_x64 archive digest is
+`551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb`.
+Tier 1 §1 and the template comments describe the same upgrade rule: review the
+newly printed digest, then change version and checksum in one commit.
+
 ## v1.2.0 — 2026-12-12 — tiered security & observability standard
 
 **Type:** Additive standard + templates. **No v1.0 requirement lowered or

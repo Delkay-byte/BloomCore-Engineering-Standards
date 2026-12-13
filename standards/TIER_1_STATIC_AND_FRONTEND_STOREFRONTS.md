@@ -33,10 +33,9 @@ Required workflow properties (`.github/workflows/security.yml`):
 
 1. `actions/checkout` at full history (`fetch-depth: 0`) because gitleaks
    detects secrets across all commits.
-2. Download the pinned release binary (version and SHA-256 pinned; when the
-   `GITLEAKS_SHA256` repository variable is set, the step fails closed on
-   mismatch — the printed digest must be reviewed before the checksum is
-   updated in repo settings → Variables).
+2. Download the pinned release binary with **both version and SHA-256 fixed in
+   the workflow**; the step fails closed on mismatch. Upgrading means reviewing
+   the newly printed digest and changing both values in one reviewed commit.
 3. Run `gitleaks git . --config .gitleaks.toml --redact --verbose --exit-code 1`
    to detect in history and worktree, with BloomCore's `.gitleaks.toml`.
 4. Upload the SARIF to code scanning **best-effort** (`continue-on-error: true`).
