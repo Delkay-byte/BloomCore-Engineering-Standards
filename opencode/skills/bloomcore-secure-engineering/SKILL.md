@@ -10,6 +10,7 @@ Apply the current **BloomCore Secure Engineering & Real-World Quality Standard**
 ## Mandatory workflow
 
 1. Read the repository `AGENTS.md`, product security profile, architecture, test strategy and applicable business rules.
+2. **Pick the observability tier before proposing tooling** (`standards/SECURITY_AND_OBSERVABILITY_TIERS.md`): Tier 1 for static/frontend storefronts (GitHub Pages, Cloudflare Pages) — checksum-pinned gitleaks binary, optional browser Sentry, gentle k6, and **no Prometheus/Grafana**; Tier 2 for full-stack apps, APIs and multi-tenant platforms — gitleaks + Semgrep + dependency audit, Sentry on both sides with PII scrubbing, k6 thresholds/rate limits with Prometheus remote write, and Prometheus/Grafana with `/metrics` private or auth-protected. The tier follows the runtime, not the release.
 2. Inspect the actual code/configuration before making claims. Distinguish verified facts from assumptions and unknowns.
 3. Identify data sensitivity, roles, trust boundaries, tenant/resource scope, business invariants and abuse cases affected by the task.
 4. Enforce security on the backend. Treat browser input and external provider responses as untrusted.
