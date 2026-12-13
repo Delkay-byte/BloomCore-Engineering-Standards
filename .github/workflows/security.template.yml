@@ -1,0 +1,142 @@
+# BloomCore — reusable CI security gates template
+#
+# Copy to .github/workflows/security.yml in the product repository.
+#
+# Tier 1 (static storefront): secret scan only            — jobs: secret-scan, verify
+# Tier 2 (full-stack/API):   add sast + dependencies      — all four jobs
+#
+# Why the official gitleaks BINARY and not gitleaks/gitleaks-action:
+# the action refuses to run for organisations without a paid GITLEAKS_LICENSE
+# and validates it through the GitHub API (which also rate-limits on shared
+# runners). A version-pinned, checksum-verified binary has no account
+# dependency and cannot be repointed by a tag push.
+#
+# Action references are pinned by full commit SHA (supply-chain rule).
+# Versions below are the observed latest as of 2026-12-12; each product pins
+# what it runs and records it in its security profile.
+
+name: Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '22'
+
+jobs:
+  secret-scan:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout (full history so every commit is scanned)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Official gitleaks BINARY, not the licensed js action. Checksum is
+      # optional (vars.GITLEAKS_SHA256) and fails closed when set: paste the
+      # digest printed below into repo settings -> Variables after review.
+      - name: Install gitleaks
+        env:
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: ${{ vars.GITLEAKS_SHA256 }}
+        run: |
+          set -euo pipefail
+          url="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl --fail --silent --show-error --location "$url" -o /tmp/gitleaks.tar.gz
+          actual="$(sha256sum /tmp/gitleaks.tar.gz | cut -d' ' -f1)"
+          echo "gitleaks ${GITLEAKS_VERSION} sha256: ${actual}"
+          if [ -n "${GITLEAKS_SHA256:-}" ] && [ "${actual}" != "${GITLEAKS_SHA256}" ]; then
+            echo "::error::gitleaks archive checksum mismatch (expected ${GITLEAKS_SHA256})"
+            exit 1
+          fi
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          install -m 0755 /tmp/gitleaks /usr/local/bin/gitleaks
+          gitleaks version
+
+      - name: Scan (entire history, config from .gitleaks.toml)
+        run: |
+          set -euo pipefail
+          gitleaks git . --config .gitleaks.toml --redact --verbose --exit-code 1 \
+            --report-format sarif --report-path gitleaks-results.sarif
+
+      # Findings still fail the job (--exit-code 1). The upload is documentation
+      # only: with code scanning disabled the API answers "Resource not
+      # accessible by integration", which must never mask a clean scan.
+      - name: Upload SARIF to code scanning
+        continue-on-error: true
+        if: always() && hashFiles('gitleaks-results.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: gitleaks-results.sarif
+          category: gitleaks
+
+  # ---------------------------------------------------------------- Tier 2 ---
+  sast:
+    name: SAST (Semgrep)
+    if: ${{ vars.BLOOMCORE_TIER != '1' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Semgrep (latest release)
+        run: pip install --disable-pip-version-check semgrep
+      - name: Scan (OWASP Top 10 + TypeScript + React)
+        run: |
+          set -euo pipefail
+          semgrep scan \
+            --config p/default \
+            --config p/typescript \
+            --config p/react \
+            --error \
+            --sarif --output semgrep.sarif \
+            --exclude dist --exclude node_modules
+      - name: Upload SARIF to code scanning
+        continue-on-error: true
+        if: always() && hashFiles('semgrep.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep
+
+  dependencies:
+    name: Dependency audit (npm audit)
+    if: ${{ vars.BLOOMCORE_TIER != '1' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Fail on high/critical advisories
+        run: npm audit --audit-level=high

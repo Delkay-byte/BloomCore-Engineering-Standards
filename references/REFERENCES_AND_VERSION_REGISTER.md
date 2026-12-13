@@ -50,6 +50,27 @@ verdicts: `tools/EVALUATED_TOOLS_REGISTER.md`.
 | DefectDojo | 3.5.400 | 2026-11-30 | https://github.com/DefectDojo/django-DefectDojo | Under evaluation |
 | OWASP dep-scan / blint | 4.1.1 | 2026-11-24 | https://github.com/owasp-dep-scan/blint | Under evaluation |
 
+## Observability and resilience tooling (added by BC-SEC-STD-OBS-001)
+
+Observed on **2026-12-12** from each project's official release feed. Products
+pin what they run; these are not mandatory upgrades. Tier rules and templates:
+`standards/SECURITY_AND_OBSERVABILITY_TIERS.md`.
+
+| Tool | Verified version | Released | Official source | Tier | Use |
+|---|---|---|---|---|---|
+| gitleaks | **8.30.1** | 2026-03-21 | https://github.com/gitleaks/gitleaks | 1 & 2 | Secret scan, **pinned official binary** (no licence, unlike `gitleaks-action`) |
+| Sentry JS SDK | **11.27.0** | 2026-12-11 | https://github.com/getsentry/sentry-javascript | 1 optional, 2 required | `@sentry/react`, `@sentry/nextjs`, `@sentry/node`; `sendDefaultPii: false` |
+| k6 | **2.4.0** | 2026-11-12 | https://github.com/grafana/k6 | 1 & 2 | Gentle smoke (T1); thresholds + rate limits (T2) |
+| k6 Prometheus remote write | **0.5.1** | 2025-01-21 | https://github.com/grafana/xk6-output-prometheus-remote | 2 | `-o experimental-prometheus-rw` |
+| Prometheus | **3.17.0** | 2026-12-11 | https://github.com/prometheus/prometheus | 2 only | Scrape private/auth `/metrics` — never public unauthenticated |
+| Grafana | **13.4.0** | 2026-12-08 | https://github.com/grafana/grafana | 2 only | Dashboards + alert routing |
+| prom-client | **0.16.1** | 2026-08-27 | https://github.com/siimon/prom-client | 2 only | `/metrics` exporter for Node services |
+
+**Licence note (load-bearing):** `gitleaks/gitleaks-action` requires a paid
+organisation licence and validates it through the GitHub API. BloomCore
+standardizes on the **official gitleaks binary**, pinned and checksum-verified,
+which has no account dependency.
+
 ## OpenCode conventions
 
 | Item | Verified | Source | Note |

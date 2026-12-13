@@ -6,8 +6,9 @@ that puts them into practice.
 
 - Standard version: **v1.0** (`BC-SEC-STD-001`) —
   `standard/BLOOMCORE_SECURE_ENGINEERING_AND_QUALITY_STANDARD.md`
-- Toolkit version: **v1.1.2** — this repository
-- Status: existing standard unchanged; toolkit added alongside it
+- Toolkit version: **v1.2.0** — this repository
+- Status: v1.0 requirements unchanged; §12.1 now points at the tiered
+  security & observability standard (BC-SEC-STD-OBS-001)
 
 ## What this repository governs
 
@@ -56,6 +57,7 @@ repeatable process instead of reconstructing it per project.
 | 20 assessment/report templates | `templates/security-assessment/` |
 | Evaluated-tools register | `tools/EVALUATED_TOOLS_REGISTER.md` |
 | Project security profiles | `configs/profiles/`, `profiles/` |
+| Tiered security & observability standard (Tier 1 static, Tier 2 full-stack) | `standards/SECURITY_AND_OBSERVABILITY_TIERS.md` |
 | Validation suite | `toolkit/validate.py`, `toolkit/tests/` |
 
 **Safety principle:** make attacks difficult, limit what an attacker can do,
@@ -165,9 +167,11 @@ opencode/        existing global instructions, adoption guide, original skill
 agents/          7 specialist security agents
 skills/          16 modular skills
 toolkit/         Python CLI, safety framework, tests, validator, operating docs
-configs/         ZAP, nuclei, semgrep, trivy, gitleaks, project-profile templates
+configs/         ZAP, nuclei, semgrep, trivy, gitleaks, sentry, k6, project-profile templates
+monitoring/      Prometheus scrape + dashboard/alert checklist (Tier 2)
+.github/         Reusable CI security gates template (checksum-pinned gitleaks)
 rules/           BloomCore Semgrep and Nuclei rules
-standards/       specialist testing procedures, ASVS/WSTG mappings, CI guidance
+standards/       tiered observability standard, specialist testing procedures, ASVS/WSTG mappings, CI guidance
 templates/       product templates + 20 security-assessment templates
 tools/           evaluated-tools register
 profiles/        per-application security profiles

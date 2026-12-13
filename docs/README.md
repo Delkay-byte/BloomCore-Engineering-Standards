@@ -11,6 +11,9 @@ Start here. Each document answers one question.
 | Know what an agent or skill is for | `docs/AGENT_AND_SKILL_GUIDE.md` |
 | Run a full assessment | `toolkit/docs/WORKFLOW_GUIDE.md` |
 | Understand the safety rules | `toolkit/docs/SAFETY_AND_AUTHORISATION.md` |
+| Choose the security & observability stack for a project | `standards/SECURITY_AND_OBSERVABILITY_TIERS.md` |
+| Set up a static storefront (GitHub/Cloudflare Pages) | `standards/TIER_1_STATIC_AND_FRONTEND_STOREFRONTS.md` |
+| Set up a full-stack app, API or multi-tenant platform | `standards/TIER_2_FULL_STACK_APIS_AND_MULTI_TENANT.md` |
 | Format a finding | `toolkit/docs/FINDING_AND_EVIDENCE_STANDARD.md` |
 | Install a security tool | `toolkit/docs/TOOLS.md` |
 | Handle evidence and report honestly | `docs/EVIDENCE_AND_REPORTING.md` |
@@ -33,9 +36,11 @@ toolkit/
 ├── tests/                    Unit tests + synthetic fixtures
 ├── docs/                     Operating docs (safety, workflow, tools, findings)
 └── validate.py               Repository self-validation
-configs/                      ZAP, nuclei, semgrep, trivy, gitleaks, project profile
+configs/                      ZAP, nuclei, semgrep, trivy, gitleaks, sentry, k6, project profile
+monitoring/                   Prometheus scrape + dashboard/alert checklist (Tier 2)
+.github/workflows/            Reusable CI security gates template (checksum-pinned gitleaks)
 rules/                        BloomCore Semgrep and Nuclei rules
-standards/                    Testing procedures and ASVS/WSTG mappings
+standards/                    Tiered observability standard, testing procedures, ASVS/WSTG mappings
 templates/                    Existing product templates + security-assessment/
 tools/                        Evaluated-tools register
 profiles/                     Per-application security profiles

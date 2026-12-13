@@ -1,0 +1,63 @@
+# BloomCore — Prometheus scrape template (Tier 2 only)
+#
+# Copy to monitoring/prometheus.yml. Tier 1 (static hosts) has no runtime to
+# scrape: do not deploy Prometheus there.
+#
+# HARD RULE: /metrics must never be publicly exposed unauthenticated. Point
+# every target at either (a) a private-network address, or (b) an endpoint that
+# requires authentication. Metrics leak topology, versions, traffic shape and
+# sometimes credentials in labels; "it's only metrics" is not a control.
+
+global:
+  scrape_interval: 15s
+  scrape_timeout: 10s
+  evaluation_interval: 15s
+  external_labels:
+    # Identify the deployment in a shared store; set from CI.
+    environment: production
+    platform: bloomcore
+
+rule_files:
+  - /etc/prometheus/alerts/*.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ['alertmanager.internal:9093']
+
+scrape_configs:
+  # ---------------------------------------------------------------- applications
+  - job_name: bloomcore-api
+    metrics_path: /metrics
+    scheme: https
+    # (a) PRIVATE NETWORK ONLY — the scraper must reach this on the internal
+    # network. If the API is public, expose /metrics on an internal listener
+    # or behind mutual TLS, never on the public hostname.
+    static_configs:
+      - targets: ['api.internal:9100']
+        labels: { service: api, tier: '2' }
+
+    # (b) AUTH-PROTECTED alternative: an upstream proxy injects the header so
+    # the credential itself never lives in this file.
+    # authorization:
+    #   type: Bearer
+    #   credentials_file: /etc/prometheus/secrets/metrics.token
+
+  - job_name: bloomcore-worker
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['worker.internal:9100']
+        labels: { service: worker, tier: '2' }
+
+  # ---------------------------------------------------------------- infra
+  - job_name: node
+    static_configs:
+      - targets: ['node-exporter.internal:9100']
+        labels: { service: node, tier: 'infra' }
+
+  # ---------------------------------------------------------------- remote-write
+  # k6 writes threshold/rate-limit results here with
+  #   k6 run tests/load/smoke.js -o experimental-prometheus-rw
+  # and must authenticate too: keep the remote-write URL + token in secrets.
+  # PRIVATE or authenticated only — an open remote-write endpoint lets anyone
+  # forge metrics.

@@ -4,7 +4,7 @@
 
 1. **Standard version** — `BC-SEC-STD-001` v1.0. Changes only through the review
    process. A product pins the version it follows.
-2. **Toolkit version** — `1.1.2` for the security testing and assurance toolkit
+2. **Toolkit version** — `1.2.0` for the security testing and assurance toolkit
    (this release). Independent of the standard version, because tools change
    faster than requirements.
 
@@ -69,11 +69,18 @@ python -m unittest discover -s toolkit/tests -v
 Then check the references register for stale versions. Mark anything unverified as
 unverified rather than leaving a stale date.
 
-## This release (1.1.2)
+## This release (1.2.0)
 
 v1.1.0 added the security testing and assurance toolkit alongside the existing
 standard, without changing any v1.0 requirement. v1.1.1 corrects defects found by
 the pre-push security review: preflight authority is now required by the runner
 for network tools, the auditor's git permission was fixed, normalisers handle
 malformed output, evidence paths are confined, and the enforcement claims in the
-docs now match what the code actually does. See `changelog/CHANGELOG.md`.
+docs now match what the code actually does. v1.1.2 committed the three test
+fixtures a fresh clone was missing. See `changelog/CHANGELOG.md`.
+
+v1.2.0 adds the tiered security & observability standard (`BC-SEC-STD-OBS-001`)
+and its templates: checksum-pinned gitleaks binary, optional browser Sentry,
+gentle k6 for static storefronts, and Semgrep/dependency audit, cross-side Sentry,
+k6 remote-write and Prometheus/Grafana (private or authenticated `/metrics`) for
+full-stack platforms. No v1.0 requirement changed; §12.1 points at it.

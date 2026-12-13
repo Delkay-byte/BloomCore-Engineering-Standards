@@ -355,6 +355,39 @@ Every production app must define:
 
 Perform backup restoration drills at a documented cadence. Define recovery time objective (RTO) and recovery point objective (RPO) with the product owner; do not invent them after an incident.
 
+### 12.1 Tiered security and observability stack
+
+Apply the stack that matches the product's runtime — not the one that looks
+most impressive. The tier is defined in
+`standards/SECURITY_AND_OBSERVABILITY_TIERS.md` and is a property of the
+runtime, not of the release.
+
+- **Tier 1 — static and frontend storefronts** (GitHub Pages, Cloudflare
+  Pages; no backend runtime): a checksum-pinned official **gitleaks** binary in
+  CI (the licensed `gitleaks/gitleaks-action` is not used), **optional**
+  browser **Sentry** (`VITE_SENTRY_DSN`/`NEXT_PUBLIC_SENTRY_DSN`,
+  `sendDefaultPii: false`, `https://*.ingest.sentry.io` allowed in CSP
+  `connect-src`), and a **gentle k6** smoke test (5–10 VUs, 15 s,
+  p(95) < 500 ms, error rate < 1 %). **Prometheus/Grafana server exporters are
+  explicitly ruled out** on static hosts: there is no backend runtime to expose
+  `/metrics`, so an exporter would add cost without observability.
+  Full spec: `standards/TIER_1_STATIC_AND_FRONTEND_STOREFRONTS.md`.
+- **Tier 2 — full-stack apps, APIs and multi-tenant platforms** (TillProof,
+  MaaCash, Kiwturn, SchemeKnit): gitleaks **plus** Semgrep **plus** a
+  dependency audit in CI; Sentry across frontend **and** backend with PII
+  scrubbing and release tags; k6 threshold and rate-limit tests that record to
+  Prometheus (`-o experimental-prometheus-rw`); and Prometheus + Grafana from
+  `monitoring/prometheus.yml`. `/metrics` must be reachable only from the
+  private network or behind authentication — **never publicly exposed
+  unauthenticated**.
+  Full spec: `standards/TIER_2_FULL_STACK_APIS_AND_MULTI_TENANT.md`.
+
+Choosing the tier, its templates and the evidence each product must record are
+listed in `standards/SECURITY_AND_OBSERVABILITY_TIERS.md`. Adopting a template
+is not evidence: record versions, thresholds, owners and verification dates in
+the product's security profile.
+
+
 ## 13. Documentation and confidentiality requirements
 
 Each product must maintain, in an access-controlled location:

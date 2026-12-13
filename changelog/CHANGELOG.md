@@ -3,6 +3,47 @@
 All notable changes to the shared standard are recorded here with date,
 version, author/reviewer and rationale. Do not silently alter requirements.
 
+## v1.2.0 — 2026-12-12 — tiered security & observability standard
+
+**Type:** Additive standard + templates. **No v1.0 requirement lowered or
+removed**; §12 gains a subsection that points at the new document.
+
+**Requirement.** Every BloomCore product must use the security and observability
+stack that matches its runtime, so static storefronts are not over-engineered
+with a backend monitoring stack and full-stack platforms are not under-served.
+
+- New `standards/SECURITY_AND_OBSERVABILITY_TIERS.md` (`BC-SEC-STD-OBS-001`)
+  routes a project to a tier and lists every template and its evidence.
+- **Tier 1** (`standards/TIER_1_STATIC_AND_FRONTEND_STOREFRONTS.md`): static
+  storefronts on GitHub/Cloudflare Pages. Checksum-pinned **gitleaks binary**;
+  **optional** browser **Sentry** (`VITE_SENTRY_DSN`/`NEXT_PUBLIC_SENTRY_DSN`,
+  `sendDefaultPii: false`, `https://*.ingest.sentry.io` in CSP `connect-src`);
+  **gentle k6** (5–10 VUs, 15 s, p(95) < 500 ms, < 1 % errors);
+  **Prometheus/Grafana exporters explicitly ruled out** — no runtime to export
+  `/metrics`.
+- **Tier 2** (`standards/TIER_2_FULL_STACK_APIS_AND_MULTI_TENANT.md`): apps,
+  APIs, multi-tenant platforms (TillProof, MaaCash, Kiwturn, SchemeKnit).
+  gitleaks **+ Semgrep + dependency audit** in CI; Sentry frontend **and**
+  backend with PII scrubbing and release tags; k6 thresholds and rate limits
+  recorded with `-o experimental-prometheus-rw`; Prometheus + Grafana with
+  `/metrics` restricted to the private network or authentication — **never
+  public and unauthenticated**.
+- Templates added: `.github/workflows/security.template.yml`,
+  `configs/k6/smoke.js`, `configs/sentry/{browser,server}.template.ts`,
+  `monitoring/prometheus.yml`, `monitoring/DASHBOARD_AND_ALERT_CHECKLIST.md`.
+- `references/` registers the observability tooling versions (gitleaks 8.30.1,
+  Sentry JS 11.27.0, k6 2.4.0, Prometheus 3.17.0, Grafana 13.4.0).
+
+**Rationale recorded here because it is load-bearing:** the js action
+`gitleaks/gitleaks-action` requires a paid organisation licence and validates it
+through the GitHub API (which also rate-limits on shared runners), so BloomCore
+standardizes on the **checksum-pinned official gitleaks binary**. A shop
+storefront must not inherit an account dependency to scan its own history.
+
+**First adoption.** `stellas-worldoftreats` (static storefront, Tier 1) adopted
+v1.2.0 at the same time; its `tests/load/smoke.js` is the reference copy of the
+template, and its `security.yml` is the reference form of the secret-scan job.
+
 ## v1.1.2 — 2026-12-02 — commit the test fixtures
 
 **Type:** Corrective patch found during post-merge verification.
